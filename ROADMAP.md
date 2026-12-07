@@ -24,6 +24,15 @@
 | `src/content/privacy/vi/route-video-tracker.md`, `en/route-video-tracker.md` | Danh sách quyền (camera, vị trí, micro, bộ nhớ); nơi lưu video và hành trình; ghi vị trí khi chạy nền; dịch vụ bản đồ; bên thứ ba; cách xóa dữ liệu |
 | `src/content/privacy/vi/dong-hanh.md`, `en/dong-hanh.md` | **Dữ liệu trẻ em:** dữ liệu thu thập; người quản lý ứng dụng; cách xin đồng ý của cha mẹ hoặc người giám hộ; lưu trữ và bảo vệ; quảng cáo, thống kê, bên thứ ba; cách xem, sửa, xóa dữ liệu; tuân thủ Google Play Families, App Store Kids, COPPA, GDPR, Nghị định 13/2023/NĐ-CP |
 
+### Checklist trước khi nộp link cho Google Play / App Store
+- [ ] Đổi `draft: true` → `draft: false`, cập nhật `updated`, không còn `[CẦN BỔ SUNG]`
+- [ ] Chính sách ghi đúng tên app và tên nhà phát triển như trên trang store
+- [ ] Nội dung khớp với form Data safety (Google Play) và App Privacy (Apple)
+- [ ] Trang hướng dẫn xóa tài khoản/dữ liệu (Google Play yêu cầu nếu app có tài khoản), ví dụ `/privacy/en/chvault/delete/`
+- [ ] CHVault: xác minh tên miền trên Google Search Console; xác minh OAuth (Google Drive); chính sách nêu việc dùng dữ liệu Google và tuân thủ Google API Services User Data Policy
+- [ ] App Đồng Hành: đáp ứng Google Play Families Policy và Apple Kids Category; khớp với khai báo độ tuổi người dùng
+- Link nộp store (không đổi sau khi nộp): `https://zizolab.com/privacy/en/<slug>/`; Support URL: `https://zizolab.com/support/en/`
+
 Tìm nhanh mọi chỗ còn thiếu:
 
 ```powershell
