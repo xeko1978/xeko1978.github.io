@@ -6,14 +6,19 @@ interface Props {
   lang: Lang;
   platforms: string[];
   plannedPlatforms: string[];
-  status: 'in-development' | 'beta' | 'released';
+  status: 'planned' | 'in-development' | 'beta' | 'released';
+  category: 'app' | 'game' | 'tool' | 'iot';
 }
 
-const { lang, platforms, plannedPlatforms, status } = Astro.props;
+const { lang, platforms, plannedPlatforms, status, category } = Astro.props;
 const t = useTranslations(lang);
 ---
 
 <dl class="product-meta">
+  <div>
+    <dt>{t('product.category')}</dt>
+    <dd>{t(`category.${category}`)}</dd>
+  </div>
   <div>
     <dt>{t('product.platforms')}</dt>
     <dd>{platforms.length ? platforms.join(', ') : '[CẦN BỔ SUNG]'}</dd>

@@ -5,6 +5,7 @@ platforms: [Android, Windows]
 plannedPlatforms: [iOS, macOS]
 status: in-development
 order: 2
+hidden: true # tạm ẩn khỏi website
 ---
 
 CHVault giúp bạn lưu trữ thông tin cá nhân và mật khẩu ở một nơi an toàn.

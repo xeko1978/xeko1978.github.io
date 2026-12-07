@@ -1,7 +1,7 @@
 ---
 import { getEntry, render } from 'astro:content';
 import BaseLayout from '../../../layouts/BaseLayout.astro';
-import { getProducts, langPaths } from '../../../lib/content';
+import { getProducts, hasPage, langPaths } from '../../../lib/content';
 import { url, useTranslations } from '../../../i18n/utils';
 
 export function getStaticPaths() {
@@ -14,7 +14,9 @@ const t = useTranslations(lang);
 const general = await getEntry('privacy', `${lang}/website`);
 if (!general) throw new Error(`Missing privacy/${lang}/website.md`);
 const { Content } = await render(general);
-const products = await getProducts(lang);
+// Chỉ liệt kê sản phẩm đã có trang quyền riêng tư riêng
+const products = [];
+for (const p of await getProducts(lang)) if (await hasPage('privacy', lang, p.slug)) products.push(p);
 const dateFmt = new Intl.DateTimeFormat(lang === 'vi' ? 'vi-VN' : 'en-GB', { dateStyle: 'long' });
 ---
 

@@ -31,9 +31,17 @@ export const ui = {
     'home.lead': 'Xây dựng phần mềm, công cụ và giải pháp thông minh cho một tương lai số tốt đẹp hơn.',
     'home.productsHeading': 'Sản phẩm',
 
+    'status.planned': 'Ý tưởng',
     'status.in-development': 'Đang phát triển',
     'status.beta': 'Beta',
     'status.released': 'Đã phát hành',
+
+    'category.app': 'Ứng dụng',
+    'category.game': 'Game',
+    'category.tool': 'Công cụ',
+    'category.iot': 'IoT',
+    'product.category': 'Loại',
+    'product.planned.note': 'Đây mới là ý tưởng cho tương lai, chưa được phát triển. Nội dung có thể thay đổi.',
 
     'product.platforms': 'Nền tảng',
     'product.planned': 'Dự kiến sau',
@@ -87,9 +95,17 @@ export const ui = {
     'home.lead': 'Building software, tools and intelligent solutions for a better digital future.',
     'home.productsHeading': 'Products',
 
+    'status.planned': 'Concept',
     'status.in-development': 'In development',
     'status.beta': 'Beta',
     'status.released': 'Released',
+
+    'category.app': 'App',
+    'category.game': 'Game',
+    'category.tool': 'Tool',
+    'category.iot': 'IoT',
+    'product.category': 'Type',
+    'product.planned.note': 'This is a concept for the future and has not been developed yet. Details may change.',
 
     'product.platforms': 'Platforms',
     'product.planned': 'Planned',

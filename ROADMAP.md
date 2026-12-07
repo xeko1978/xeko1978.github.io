@@ -8,7 +8,19 @@
 - Deploy tự động bằng GitHub Actions và GitHub Pages
 - Tên miền `zizolab.com` trỏ từ Hostinger, đã xác minh tên miền, HTTPS (Let's Encrypt)
 
+## Trạng thái sản phẩm trên website
+
+| Sản phẩm | Trạng thái | Ghi chú |
+|---|---|---|
+| Route Video Tracker | Đang phát triển | Đang hiển thị |
+| Zizo Logic (game), Zizo Focus, Zizo QR, Zizo Home Sensor (IoT) | Ý tưởng (`status: planned`) | Đang hiển thị, gắn nhãn "Ý tưởng / Concept"; chưa có trang tài liệu và quyền riêng tư |
+| CHVault, App Đồng Hành | **Tạm ẩn** (`hidden: true`) | Tạm dừng vì rủi ro về quyền riêng tư và pháp lý (dữ liệu mật khẩu; dữ liệu trẻ em và sức khỏe). File nội dung vẫn giữ; muốn hiện lại thì xóa dòng `hidden: true` |
+
+Khi một ý tưởng bắt đầu làm thật: đổi `status: planned` → `in-development`, thêm file `docs/<lang>/<slug>.md` và `privacy/<lang>/<slug>.md`.
+
 ## Nội dung còn thiếu `[CẦN BỔ SUNG]`
+
+*(Các mục của CHVault và App Đồng Hành chỉ cần làm nếu quyết định phát hành lại.)*
 
 ### Sản phẩm
 | File | Cần bổ sung |

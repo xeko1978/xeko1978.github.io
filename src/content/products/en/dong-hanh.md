@@ -5,6 +5,7 @@ platforms: [Mobile]
 plannedPlatforms: []
 status: in-development
 order: 1
+hidden: true # tạm ẩn khỏi website
 ---
 
 The Companion App is being built to be a gentle, respectful companion that adapts to each child.

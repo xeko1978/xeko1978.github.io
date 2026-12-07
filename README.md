@@ -49,6 +49,15 @@ Mọi trang có dạng `/<mục>/<vi|en>/<sản phẩm>/`:
 
 Phần đầu mỗi file `.md` (giữa hai dòng `---`) là thông tin cố định như tên, nền tảng, trạng thái. Phần bên dưới là nội dung viết bằng Markdown.
 
+### Các trường trong phần đầu file sản phẩm
+
+- `status`: `planned` (Ý tưởng), `in-development` (Đang phát triển), `beta`, `released` (Đã phát hành)
+- `category`: `app`, `game`, `tool`, `iot`
+- `hidden: true`: ẩn sản phẩm khỏi website (không tạo trang sản phẩm, tài liệu, quyền riêng tư) nhưng vẫn giữ file
+- `order`: số nhỏ thì hiện trước
+
+Nút "Tài liệu" và "Chính sách quyền riêng tư" chỉ hiện khi sản phẩm đã có file tương ứng trong `docs/` hoặc `privacy/`.
+
 ### Thêm sản phẩm mới
 
 1. Copy một file có sẵn trong `src/content/products/vi/` và `src/content/products/en/`, đặt tên `<slug>.md`. Slug là chữ thường, không dấu, nối bằng gạch ngang, ví dụ `smart-home`.
