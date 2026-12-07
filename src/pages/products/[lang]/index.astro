@@ -1,0 +1,43 @@
+---
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import ProductIcon from '../../../components/ProductIcon.astro';
+import ProductMeta from '../../../components/ProductMeta.astro';
+import { getProducts, langPaths } from '../../../lib/content';
+import { url, useTranslations } from '../../../i18n/utils';
+
+export function getStaticPaths() {
+  return langPaths();
+}
+
+const { lang } = Astro.props;
+const t = useTranslations(lang);
+const products = await getProducts(lang);
+---
+
+<BaseLayout lang={lang} title={t('home.title')} description={t('home.description')}>
+  <section class="hero">
+    <h1 class="tagline">{t('home.tagline')}</h1>
+    <p class="lead">{t('home.lead')}</p>
+  </section>
+
+  <h2>{t('home.productsHeading')}</h2>
+  <ul class="card-grid">
+    {
+      products.map((p) => (
+        <li class="card">
+          <a class="card-link" href={url('products', lang, p.slug)}>
+            <ProductIcon name={p.data.name} icon={p.data.icon} alt={t('product.iconAlt', { name: p.data.name })} />
+            <h3>{p.data.name}</h3>
+            <p>{p.data.summary}</p>
+            <ProductMeta
+              lang={lang}
+              platforms={p.data.platforms}
+              plannedPlatforms={p.data.plannedPlatforms}
+              status={p.data.status}
+            />
+          </a>
+        </li>
+      ))
+    }
+  </ul>
+</BaseLayout>

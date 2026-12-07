@@ -1,0 +1,40 @@
+---
+import { render } from 'astro:content';
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import ProductIcon from '../../../components/ProductIcon.astro';
+import ProductMeta from '../../../components/ProductMeta.astro';
+import { pathsFor } from '../../../lib/content';
+import { url, useTranslations } from '../../../i18n/utils';
+
+export async function getStaticPaths() {
+  return pathsFor('products');
+}
+
+const { entry, lang, slug } = Astro.props;
+if (entry.collection !== 'products') throw new Error('wrong collection');
+const t = useTranslations(lang);
+const { Content } = await render(entry);
+const p = entry.data;
+---
+
+<BaseLayout lang={lang} title={p.name} description={p.summary}>
+  <p><a href={url('products', lang)}>{t('product.back')}</a></p>
+  <article class="product-detail">
+    <header class="product-head">
+      <ProductIcon name={p.name} icon={p.icon} alt={t('product.iconAlt', { name: p.name })} size={96} />
+      <div>
+        <h1>{p.name}</h1>
+        <p class="lead">{p.summary}</p>
+      </div>
+    </header>
+    <ProductMeta lang={lang} platforms={p.platforms} plannedPlatforms={p.plannedPlatforms} status={p.status} />
+    <div class="prose">
+      <Content />
+    </div>
+    <ul class="link-row">
+      <li><a class="button" href={url('docs', lang, slug)}>{t('product.docs')}</a></li>
+      <li><a class="button" href={url('support', lang)}>{t('product.support')}</a></li>
+      <li><a class="button" href={url('privacy', lang, slug)}>{t('product.privacy')}</a></li>
+    </ul>
+  </article>
+</BaseLayout>

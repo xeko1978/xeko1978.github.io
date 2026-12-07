@@ -1,0 +1,33 @@
+---
+import type { Lang } from '../i18n/ui';
+import { useTranslations } from '../i18n/utils';
+
+interface Props {
+  lang: Lang;
+  platforms: string[];
+  plannedPlatforms: string[];
+  status: 'in-development' | 'beta' | 'released';
+}
+
+const { lang, platforms, plannedPlatforms, status } = Astro.props;
+const t = useTranslations(lang);
+---
+
+<dl class="product-meta">
+  <div>
+    <dt>{t('product.platforms')}</dt>
+    <dd>{platforms.length ? platforms.join(', ') : '[CẦN BỔ SUNG]'}</dd>
+  </div>
+  {
+    plannedPlatforms.length > 0 && (
+      <div>
+        <dt>{t('product.planned')}</dt>
+        <dd>{plannedPlatforms.join(', ')}</dd>
+      </div>
+    )
+  }
+  <div>
+    <dt>{t('product.status')}</dt>
+    <dd><span class={`badge badge-${status}`}>{t(`status.${status}`)}</span></dd>
+  </div>
+</dl>

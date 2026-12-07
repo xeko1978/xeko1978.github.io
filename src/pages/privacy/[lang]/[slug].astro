@@ -1,0 +1,27 @@
+---
+import { render } from 'astro:content';
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import { pathsFor } from '../../../lib/content';
+import { url, useTranslations } from '../../../i18n/utils';
+
+export async function getStaticPaths() {
+  // "website" là chính sách chung, hiển thị ở /privacy/<lang>/ nên không tạo trang riêng
+  return (await pathsFor('privacy')).filter((p) => p.params.slug !== 'website');
+}
+
+const { entry, lang } = Astro.props;
+if (entry.collection !== 'privacy') throw new Error('wrong collection');
+const t = useTranslations(lang);
+const { Content } = await render(entry);
+const dateFmt = new Intl.DateTimeFormat(lang === 'vi' ? 'vi-VN' : 'en-GB', { dateStyle: 'long' });
+---
+
+<BaseLayout lang={lang} title={entry.data.title} description={entry.data.description}>
+  <p><a href={url('privacy', lang)}>{t('privacy.back')}</a></p>
+  <article class="prose">
+    <h1>{entry.data.title}</h1>
+    <p class="muted small">{t('privacy.updated')}: {dateFmt.format(entry.data.updated)}</p>
+    {entry.data.draft && <p class="notice">{t('privacy.draft')}</p>}
+    <Content />
+  </article>
+</BaseLayout>

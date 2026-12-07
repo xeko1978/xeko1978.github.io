@@ -1,0 +1,24 @@
+---
+import { render } from 'astro:content';
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import { pathsFor } from '../../../lib/content';
+import { url, useTranslations } from '../../../i18n/utils';
+
+export async function getStaticPaths() {
+  return pathsFor('docs');
+}
+
+const { entry, lang } = Astro.props;
+if (entry.collection !== 'docs') throw new Error('wrong collection');
+const t = useTranslations(lang);
+const { Content } = await render(entry);
+---
+
+<BaseLayout lang={lang} title={entry.data.title} description={entry.data.description}>
+  <p><a href={url('docs', lang)}>{t('docs.back')}</a></p>
+  <article class="prose">
+    <h1>{entry.data.title}</h1>
+    {entry.data.draft && <p><span class="badge">{t('docs.comingSoon')}</span></p>}
+    <Content />
+  </article>
+</BaseLayout>

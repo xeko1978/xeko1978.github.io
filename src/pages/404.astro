@@ -1,0 +1,20 @@
+---
+// GitHub Pages dùng một trang 404 chung cho cả hai ngôn ngữ, nên trang này song ngữ.
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { useTranslations } from '../i18n/utils';
+
+const vi = useTranslations('vi');
+const en = useTranslations('en');
+---
+
+<BaseLayout lang="vi" title={`404 — ${vi('404.title')}`} description={vi('404.text')} noAlternates>
+  <section class="hero">
+    <h1 class="tagline">404</h1>
+    <p class="lead">{vi('404.title')}. {vi('404.text')}</p>
+    <p class="lead" lang="en">{en('404.title')}. {en('404.text')}</p>
+    <ul class="link-row">
+      <li><a class="button" href="/products/vi/">{vi('404.home')}</a></li>
+      <li><a class="button" href="/products/en/" lang="en">{en('404.home')}</a></li>
+    </ul>
+  </section>
+</BaseLayout>

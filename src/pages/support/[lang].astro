@@ -1,0 +1,37 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { langPaths } from '../../lib/content';
+import { faq, site } from '../../i18n/ui';
+import { useTranslations } from '../../i18n/utils';
+
+export function getStaticPaths() {
+  return langPaths();
+}
+
+const { lang } = Astro.props;
+const t = useTranslations(lang);
+---
+
+<BaseLayout lang={lang} title={t('support.title')} description={t('support.description')}>
+  <h1>{t('support.title')}</h1>
+
+  <section>
+    <h2>{t('support.contactHeading')}</h2>
+    <p>{t('support.contactText')}</p>
+    <p><a class="button" href={`mailto:${site.email}`}>{site.email}</a></p>
+  </section>
+
+  <section>
+    <h2>{t('support.faqHeading')}</h2>
+    <div class="faq">
+      {
+        faq[lang].map((item) => (
+          <details>
+            <summary>{item.q}</summary>
+            <p>{item.a}</p>
+          </details>
+        ))
+      }
+    </div>
+  </section>
+</BaseLayout>

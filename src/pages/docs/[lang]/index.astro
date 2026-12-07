@@ -1,0 +1,38 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import ProductIcon from '../../../components/ProductIcon.astro';
+import { getProducts, langPaths } from '../../../lib/content';
+import { splitId, url, useTranslations } from '../../../i18n/utils';
+
+export function getStaticPaths() {
+  return langPaths();
+}
+
+const { lang } = Astro.props;
+const t = useTranslations(lang);
+const products = await getProducts(lang);
+const docs = await getCollection('docs', (e) => splitId(e.id).lang === lang);
+const docBySlug = new Map(docs.map((d) => [splitId(d.id).slug, d]));
+---
+
+<BaseLayout lang={lang} title={t('docs.title')} description={t('docs.description')}>
+  <h1>{t('docs.title')}</h1>
+  <p class="lead">{t('docs.intro')}</p>
+  <ul class="list">
+    {
+      products.map((p) => {
+        const doc = docBySlug.get(p.slug);
+        return (
+          <li class="list-item">
+            <ProductIcon name={p.data.name} icon={p.data.icon} alt="" size={40} />
+            <div>
+              {doc ? <a href={url('docs', lang, p.slug)}>{p.data.name}</a> : <span>{p.data.name}</span>}
+              {(!doc || doc.data.draft) && <span class="badge">{t('docs.comingSoon')}</span>}
+            </div>
+          </li>
+        );
+      })
+    }
+  </ul>
+</BaseLayout>

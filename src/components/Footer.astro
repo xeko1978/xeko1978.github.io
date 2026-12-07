@@ -1,0 +1,24 @@
+---
+import { site, type Lang } from '../i18n/ui';
+import { url, useTranslations } from '../i18n/utils';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const t = useTranslations(lang);
+const year = new Date().getFullYear();
+---
+
+<footer class="site-footer">
+  <div class="container">
+    <ul class="footer-links">
+      <li><a href={url('products', lang)}>{t('nav.products')}</a></li>
+      <li><a href={url('docs', lang)}>{t('nav.docs')}</a></li>
+      <li><a href={url('support', lang)}>{t('nav.support')}</a></li>
+      <li><a href={url('privacy', lang)}>{t('nav.privacy')}</a></li>
+    </ul>
+    <p class="muted small">© {year} {site.name}. {t('footer.rights')}</p>
+  </div>
+</footer>

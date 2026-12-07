@@ -1,0 +1,19 @@
+{
+  "name": "zizolab-com",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Website ZizoLab - zizolab.com",
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "icons": "python scripts/process_icons.py"
+  },
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "dependencies": {
+    "astro": "^7.4.14"
+  }
+}

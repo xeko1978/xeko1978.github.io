@@ -1,0 +1,40 @@
+---
+import { getEntry, render } from 'astro:content';
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import { getProducts, langPaths } from '../../../lib/content';
+import { url, useTranslations } from '../../../i18n/utils';
+
+export function getStaticPaths() {
+  return langPaths();
+}
+
+const { lang } = Astro.props;
+const t = useTranslations(lang);
+// Chính sách chung của website: src/content/privacy/<lang>/website.md (không có trang riêng)
+const general = await getEntry('privacy', `${lang}/website`);
+if (!general) throw new Error(`Missing privacy/${lang}/website.md`);
+const { Content } = await render(general);
+const products = await getProducts(lang);
+const dateFmt = new Intl.DateTimeFormat(lang === 'vi' ? 'vi-VN' : 'en-GB', { dateStyle: 'long' });
+---
+
+<BaseLayout lang={lang} title={t('privacy.title')} description={t('privacy.description')}>
+  <article class="prose">
+    <h1>{general.data.title}</h1>
+    <p class="muted small">{t('privacy.updated')}: {dateFmt.format(general.data.updated)}</p>
+    <Content />
+  </article>
+
+  <section>
+    <h2>{t('privacy.appsHeading')}</h2>
+    <ul class="list">
+      {
+        products.map((p) => (
+          <li class="list-item">
+            <a href={url('privacy', lang, p.slug)}>{p.data.name}</a>
+          </li>
+        ))
+      }
+    </ul>
+  </section>
+</BaseLayout>

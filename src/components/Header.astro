@@ -1,0 +1,56 @@
+---
+import { site, type Lang } from '../i18n/ui';
+import { sectionOf, switchLang, url, useTranslations, type Section } from '../i18n/utils';
+
+interface Props {
+  lang: Lang;
+  /** Đường dẫn trang hiện tại */
+  pathname: string;
+}
+
+const { lang, pathname } = Astro.props;
+const t = useTranslations(lang);
+const other: Lang = lang === 'vi' ? 'en' : 'vi';
+const current = sectionOf(pathname);
+
+const nav: { section: Section; label: string }[] = [
+  { section: 'products', label: t('nav.products') },
+  { section: 'docs', label: t('nav.docs') },
+  { section: 'support', label: t('nav.support') },
+  { section: 'privacy', label: t('nav.privacy') },
+];
+---
+
+<header class="site-header">
+  <div class="container header-inner">
+    <a class="brand" href={url('products', lang)}>
+      <img src="/images/icons/zizolab-256.webp" alt="" width="36" height="36" />
+      <span>{site.name}</span>
+    </a>
+    <nav aria-label={t('nav.menu')}>
+      <ul class="nav-list">
+        {
+          nav.map((item) => (
+            <li>
+              <a href={url(item.section, lang)} aria-current={item.section === current ? 'page' : undefined}>
+                {item.label}
+              </a>
+            </li>
+          ))
+        }
+        <li>
+          <a
+            class="lang-switch"
+            href={switchLang(pathname, other)}
+            hreflang={other}
+            lang={other}
+            title={t('nav.switchLabel')}
+            aria-label={t('nav.switchLabel')}
+          >
+            {t('nav.switchShort')}
+          </a>
+        </li>
+      </ul>
+    </nav>
+  </div>
+</header>

@@ -1,0 +1,55 @@
+---
+import '../styles/global.css';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+import { site, type Lang } from '../i18n/ui';
+import { allLangs, switchLang, useTranslations } from '../i18n/utils';
+
+interface Props {
+  lang: Lang;
+  title: string;
+  description: string;
+  /** Tắt hreflang/canonical (ví dụ trang 404) */
+  noAlternates?: boolean;
+}
+
+const { lang, title, description, noAlternates = false } = Astro.props;
+const t = useTranslations(lang);
+const pathname = Astro.url.pathname;
+const fullTitle = title.includes(site.name) ? title : `${title} | ${site.name}`;
+const abs = (p: string) => new URL(p, Astro.site).href;
+---
+
+<!doctype html>
+<html lang={lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <meta name="theme-color" content="#0b1220" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/png" href="/favicon-32.png" sizes="32x32" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    {
+      !noAlternates && (
+        <>
+          <link rel="canonical" href={abs(switchLang(pathname, lang))} />
+          {allLangs.map((l) => (
+            <link rel="alternate" hreflang={l} href={abs(switchLang(pathname, l))} />
+          ))}
+          <link rel="alternate" hreflang="x-default" href={abs(switchLang(pathname, 'vi'))} />
+        </>
+      )
+    }
+    {noAlternates && <meta name="robots" content="noindex" />}
+  </head>
+  <body>
+    <a class="skip-link" href="#main">{t('skip')}</a>
+    <Header lang={lang} pathname={noAlternates ? '/' : pathname} />
+    <main id="main" class="container">
+      <slot />
+    </main>
+    <Footer lang={lang} />
+  </body>
+</html>
