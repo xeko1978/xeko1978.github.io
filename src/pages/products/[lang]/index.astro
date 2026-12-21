@@ -33,33 +33,35 @@ const isVi = lang === 'vi';
     <p class="studio-lead">{t('home.lead')}</p>
   </section>
 
-  <!-- Featured Product Card (Unified Logo + [Title + Badge] + Desc structure) -->
+  <!-- Featured Product Card (Unified Top Row + Full-width Content) -->
   {featured && (
     <section class="featured-card">
       <div class="featured-main">
-        <div class="product-row-layout">
-          <ProductIcon name={featured.data.name} icon={featured.data.icon} alt={t('product.iconAlt', { name: featured.data.name })} size={56} />
-          <div class="product-row-body">
+        <div class="card-top-row">
+          <ProductIcon name={featured.data.name} icon={featured.data.icon} alt={t('product.iconAlt', { name: featured.data.name })} size={54} />
+          <div class="card-top-text">
             <div class="secondary-head">
               <h2 class="featured-name">{featured.data.name}</h2>
               <span class="featured-badge">
                 {t(`status.${featured.data.status}`)} · {featured.data.platforms.join(' & ')}
               </span>
             </div>
-            <p class="featured-desc">{featured.data.summary}</p>
-            <div class="featured-actions">
-              <a class="button" href={featured.data.appUrl || url('products', lang, featured.slug)}>
-                {isVi ? 'Mở ứng dụng ngay →' : 'Open Web App →'}
+          </div>
+        </div>
+        <p class="featured-desc">{featured.data.summary}</p>
+        <div class="featured-actions">
+          <a class="button btn-cta-main" href={featured.data.appUrl || url('products', lang, featured.slug)}>
+            {isVi ? 'Mở ứng dụng ngay →' : 'Open Web App →'}
+          </a>
+          <div class="featured-sub-actions">
+            {featuredHasDocs && (
+              <a class="button button-secondary" href={url('docs', lang, featured.slug)}>
+                {isVi ? 'Tài liệu hướng dẫn' : 'Documentation'}
               </a>
-              {featuredHasDocs && (
-                <a class="button button-secondary" href={url('docs', lang, featured.slug)}>
-                  {isVi ? 'Tài liệu hướng dẫn' : 'Documentation'}
-                </a>
-              )}
-              <a class="button button-secondary" href={url('products', lang, featured.slug)}>
-                {t('product.details')}
-              </a>
-            </div>
+            )}
+            <a class="button button-secondary" href={url('products', lang, featured.slug)}>
+              {t('product.details')}
+            </a>
           </div>
         </div>
       </div>
@@ -88,27 +90,29 @@ const isVi = lang === 'vi';
     </section>
   )}
 
-  <!-- Secondary Products (Unified Structure) -->
+  <!-- Secondary Products (Exact Same Unified Top Row + Full-width Content) -->
   {others.length > 0 && (
     <section class="studio-others">
       {others.map((p) => (
         <article class="card secondary-card">
           <a class="secondary-link" href={p.data.appUrl || url('products', lang, p.slug)}>
-            <ProductIcon name={p.data.name} icon={p.data.icon} alt={t('product.iconAlt', { name: p.data.name })} size={56} />
-            <div class="secondary-body">
-              <div class="secondary-head">
-                <h3>{p.data.name}</h3>
-                <span class="badge">{t(`status.${p.data.status}`)}</span>
+            <div class="card-top-row">
+              <ProductIcon name={p.data.name} icon={p.data.icon} alt={t('product.iconAlt', { name: p.data.name })} size={54} />
+              <div class="card-top-text">
+                <div class="secondary-head">
+                  <h3>{p.data.name}</h3>
+                  <span class="badge">{t(`status.${p.data.status}`)}</span>
+                </div>
               </div>
-              <p>{p.data.summary}</p>
-              <ProductMeta
-                lang={lang}
-                platforms={p.data.platforms}
-                plannedPlatforms={p.data.plannedPlatforms}
-                status={p.data.status}
-                category={p.data.category}
-              />
             </div>
+            <p class="secondary-desc">{p.data.summary}</p>
+            <ProductMeta
+              lang={lang}
+              platforms={p.data.platforms}
+              plannedPlatforms={p.data.plannedPlatforms}
+              status={p.data.status}
+              category={p.data.category}
+            />
           </a>
         </article>
       ))}
