@@ -10,8 +10,18 @@
   let onlineUsers = []; // [{ email, name }]
   let currentUser = null;
   let currentProfile = null;
+  let isGuestMode = false;
   let isFullActive = false;
   let DATA = null;
+  let appLimits = {
+    guest_enabled: true,
+    guest_max_questions: 16,
+    guest_allow_exam: false,
+    guest_allow_search: true,
+    test_max_questions: 40,
+    test_allow_exam: false,
+    test_allow_search: true
+  };
   let state = defaultState();
   let syncTimer = null;
 
@@ -123,6 +133,8 @@
     if (currentUser) {
       try { localStorage.setItem(LOCAL_CACHE_PREFIX + currentUser.id, JSON.stringify(state)); } catch (e) {}
       scheduleCloudSync();
+    } else if (isGuestMode) {
+      try { localStorage.setItem(LOCAL_CACHE_PREFIX + 'guest', JSON.stringify(state)); } catch (e) {}
     }
     updateDrawerProgress();
   }
@@ -190,11 +202,16 @@
   }
 
   function updateHeaderUserUI() {
-    if (!currentProfile) return;
+    const tag = document.getElementById('headerTierTag');
+    if (isGuestMode || !currentProfile) {
+      document.getElementById('headerUserAvatar').textContent = '👤';
+      document.getElementById('headerUserName').textContent = 'Đăng nhập';
+      tag.className = 'tag tag-brand'; tag.textContent = 'Guest';
+      return;
+    }
     const displayName = (currentProfile.full_name || '').trim() || currentProfile.email.split('@')[0];
     document.getElementById('headerUserAvatar').textContent = displayName.slice(0, 1).toUpperCase();
     document.getElementById('headerUserName').textContent = displayName;
-    const tag = document.getElementById('headerTierTag');
     if (currentProfile.role === 'admin') {
       tag.className = 'tag tag-brand'; tag.textContent = 'Admin';
     } else if (isFullActive) {
@@ -214,7 +231,7 @@
     const target = document.getElementById('tab-' + tabId);
     if (target) target.classList.remove('hidden');
 
-    const modeLabel = isFullActive ? 'Full (905 câu)' : `Test (${DATA ? DATA.questions.length : 40} câu mẫu)`;
+    const modeLabel = isFullActive ? 'Full (905 câu)' : (isGuestMode ? `Khách (${DATA ? DATA.questions.length : 16} câu mẫu)` : `Test (${DATA ? DATA.questions.length : 40} câu mẫu)`);
     const names = {
       dashboard: `Tổng quan · ${modeLabel}`,
       practice: `Luyện thi · ${modeLabel}`,
@@ -245,15 +262,64 @@
     return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
   }
 
+  function canUseExam() {
+    if (isFullActive) return true;
+    return isGuestMode ? !!appLimits.guest_allow_exam : !!appLimits.test_allow_exam;
+  }
+
+  function canUseSearch() {
+    if (isFullActive) return true;
+    return isGuestMode ? !!appLimits.guest_allow_search : !!appLimits.test_allow_search;
+  }
+
+  function sliceDemoPayload(rawPayload, maxQuestions) {
+    const limit = Math.max(1, Number(maxQuestions) || 16);
+    if (!rawPayload || !rawPayload.questions || rawPayload.questions.length <= limit) return rawPayload;
+    // Distribute evenly across groups
+    const byGroup = {};
+    rawPayload.questions.forEach(q => { (byGroup[q.groupId] = byGroup[q.groupId] || []).push(q); });
+    const gids = Object.keys(byGroup).sort((a, b) => Number(a) - Number(b));
+    const picked = [];
+    let cursor = 0;
+    while (picked.length < limit) {
+      let added = false;
+      for (const g of gids) {
+        if (picked.length >= limit) break;
+        if (byGroup[g][cursor]) { picked.push(byGroup[g][cursor]); added = true; }
+      }
+      if (!added) break;
+      cursor++;
+    }
+    const tids = new Set(picked.map(q => q.topicId));
+    const vids = new Set(picked.map(q => q.videoId));
+    return {
+      meta: Object.assign({}, rawPayload.meta, { totalQuestions: picked.length }),
+      groups: rawPayload.groups,
+      topics: rawPayload.topics.filter(t => tids.has(t.id)),
+      videos: rawPayload.videos.filter(v => vids.has(v.id)),
+      questions: picked
+    };
+  }
+
   function demoBannerHtml() {
     if (isFullActive) return '';
+    if (isGuestMode) {
+      return `
+        <div class="status-banner" style="background:var(--brand-soft); border-color:var(--brand); color:var(--text-main);">
+          <div style="font-size:13px;">
+            <strong style="color:var(--brand-text);">👀 Chế độ Khách (Guest):</strong> Bạn đang trải nghiệm miễn phí <strong>${DATA.questions.length} câu mẫu</strong>. Đăng ký miễn phí để mở <strong>${appLimits.test_max_questions} câu</strong> &amp; lưu tiến độ đám mây!
+          </div>
+          <button class="btn btn-primary btn-sm" onclick="window.__NLS_ACT.openAuthScreen('register')">Đăng ký miễn phí</button>
+        </div>
+      `;
+    }
     const expiredNote = (currentProfile && currentProfile.tier === 'full' && currentProfile.expires_at)
       ? `Gói Full của bạn đã hết hạn ngày <strong>${formatDateVN(currentProfile.expires_at)}</strong>. `
       : '';
     return `
       <div class="status-banner" style="background:var(--warn-soft); border-color:var(--warn-border); color:var(--text-main);">
         <div style="font-size:13px;">
-          <strong style="color:var(--warn);">🧪 Chế độ Dùng thử (Test User):</strong> ${expiredNote}Bạn đang luyện tập giới hạn <strong>${DATA.questions.length} / 905 câu hỏi</strong> (5 câu/nhóm) và chưa mở chế độ <strong>Thi thử</strong>.
+          <strong style="color:var(--warn);">🧪 Chế độ Dùng thử (Test User):</strong> ${expiredNote}Bạn đang luyện tập giới hạn <strong>${DATA.questions.length} / 905 câu hỏi</strong>${canUseExam() ? '' : ' và chưa mở chế độ <strong>Thi thử</strong>'}.
         </div>
         <button class="btn btn-primary btn-sm" onclick="window.__NLS_ACT.openUpgradeModal()">⭐ Nâng cấp Full</button>
       </div>
@@ -498,17 +564,20 @@
   // ==================== MOCK EXAM MODE ====================
   function renderExam() {
     const container = document.getElementById('tab-exam');
-    if (!isFullActive) {
+    if (!canUseExam()) {
       container.innerHTML = `
         <div class="card card-lg stack-md" style="max-width:640px; margin:12px auto; text-align:center;">
           <div style="font-size:40px;">🔒</div>
-          <h2 style="margin:0; font-size:19px;">Chế độ Thi thử chỉ dành cho tài khoản Full User</h2>
+          <h2 style="margin:0; font-size:19px;">Chế độ Thi thử hiện đang khóa với ${isGuestMode ? 'Khách (Guest)' : 'tài khoản Test User'}</h2>
           <div class="sub" style="font-size:14px; line-height:1.6;">
-            Tài khoản của bạn hiện đang ở chế độ <strong>Dùng thử (Test User)</strong>.<br/>
-            Nâng cấp lên <strong>Full User</strong> (theo Tháng hoặc theo Năm) để mở khóa đủ <strong>905 câu hỏi</strong> và đầy đủ 4 chế độ Thi thử.
+            ${isGuestMode
+              ? 'Hãy <strong>Đăng ký tài khoản miễn phí</strong> hoặc nâng cấp lên <strong>Full User</strong> để mở khóa đầy đủ <strong>905 câu hỏi</strong> và 4 chế độ Thi thử.'
+              : 'Nâng cấp lên <strong>Full User</strong> (theo Tháng hoặc theo Năm) để mở khóa đủ <strong>905 câu hỏi</strong> và đầy đủ 4 chế độ Thi thử.'}
           </div>
-          <div class="flex-wrap" style="justify-content:center; margin-top:4px;">${getContactButtonsHtml()}</div>
-          <div class="muted" style="font-size:12px;">Email tài khoản của bạn: <strong class="mono">${esc(currentProfile ? currentProfile.email : '')}</strong></div>
+          <div class="flex-wrap" style="justify-content:center; margin-top:4px;">
+            ${isGuestMode ? `<button class="btn btn-primary" onclick="window.__NLS_ACT.openAuthScreen('register')">Đăng ký tài khoản ngay</button><button class="btn btn-subtle" onclick="window.__NLS_ACT.openAuthScreen('login')">Đăng nhập</button>` : getContactButtonsHtml()}
+          </div>
+          ${!isGuestMode ? `<div class="muted" style="font-size:12px;">Email tài khoản của bạn: <strong class="mono">${esc(currentProfile ? currentProfile.email : '')}</strong></div>` : ''}
         </div>
       `;
       return;
@@ -561,7 +630,7 @@
   }
 
   function startExam() {
-    if (!isFullActive) return;
+    if (!canUseExam()) return;
     let pool = getAudienceQuestions();
     let modeName = '', count = exam.cfg.count, minutes = exam.cfg.minutes, passPct = exam.cfg.passPct;
     if (exam.preset === 'final') { modeName = `Thi thử cuối khóa (${count} câu)`; if (exam.cfg.finalOnly) pool = pool.filter(q => q.finalExam); if (exam.cfg.atttOnly) pool = pool.filter(q => q.attt); }
@@ -757,6 +826,19 @@
 
   // ==================== SEARCH BANK ====================
   function renderSearch() {
+    if (!canUseSearch()) {
+      document.getElementById('tab-search').innerHTML = `
+        <div class="card card-lg stack-md" style="max-width:620px; margin:12px auto; text-align:center;">
+          <div style="font-size:38px;">🔍</div>
+          <h2 style="margin:0; font-size:18px;">Chức năng Tra cứu hiện đang giới hạn</h2>
+          <div class="sub" style="font-size:13.5px;">${isGuestMode ? 'Vui lòng đăng ký tài khoản hoặc nâng cấp Full User để sử dụng Tra cứu toàn bộ 905 câu.' : 'Nâng cấp lên Full User để tra cứu toàn bộ 905 câu hỏi.'}</div>
+          <div class="flex-wrap" style="justify-content:center;">
+            ${isGuestMode ? `<button class="btn btn-primary" onclick="window.__NLS_ACT.openAuthScreen('register')">Đăng ký miễn phí</button>` : getContactButtonsHtml()}
+          </div>
+        </div>
+      `;
+      return;
+    }
     const qNorm = stripAccents(searchUI.query.trim());
     let list = getAudienceQuestions();
     if (searchUI.groupId !== 'all') list = list.filter(q => q.groupId === Number(searchUI.groupId));
@@ -803,8 +885,21 @@
 
   // ==================== USER ACCOUNT SETTINGS TAB ====================
   function renderAccount() {
+    if (isGuestMode || !currentProfile) {
+      document.getElementById('tab-account').innerHTML = `
+        <div class="card card-lg stack-md" style="max-width:540px; margin:12px auto; text-align:center;">
+          <div style="font-size:38px;">👤</div>
+          <h2 style="margin:0; font-size:19px;">Bạn đang ở chế độ Khách (Guest)</h2>
+          <div class="sub" style="font-size:13.5px;">Đăng ký tài khoản miễn phí để mở rộng lên <strong>${appLimits.test_max_questions} câu hỏi</strong>, lưu tiến độ đồng bộ đám mây giữa PC &amp; Điện thoại, hoặc nâng cấp lên <strong>Full User (905 câu + Thi thử)</strong>.</div>
+          <div class="flex-wrap" style="justify-content:center;">
+            <button class="btn btn-primary" onclick="window.__NLS_ACT.openAuthScreen('login')">Đăng nhập</button>
+            <button class="btn btn-ok" onclick="window.__NLS_ACT.openAuthScreen('register')">Đăng ký miễn phí</button>
+          </div>
+        </div>
+      `;
+      return;
+    }
     const p = currentProfile;
-    if (!p) return;
     const planLabel = p.role === 'admin' ? '🛡️ Admin (Toàn quyền)' : (isFullActive ? '⭐ Full User (Đầy đủ 905 câu + Thi thử)' : '🧪 Test User (Dùng thử 40 câu · Khóa Thi thử)');
     const expLabel = p.role === 'admin' ? 'Vĩnh viễn' : (p.tier === 'full' ? formatDateVN(p.expires_at) : 'Chưa kích hoạt Full');
 
@@ -870,15 +965,19 @@
     adminUI.loading = true;
     renderAdmin();
 
-    const [profRes, visitRes] = await Promise.all([
+    const [profRes, visitRes, limRes] = await Promise.all([
       sb.from('profiles').select('*').order('created_at', { ascending: false }),
-      sb.rpc('admin_visit_stats')
+      sb.rpc('admin_visit_stats'),
+      sb.from('app_settings').select('config').eq('id', 'limits').maybeSingle()
     ]);
 
     adminUI.loading = false;
     if (profRes.error) { showToast('Lỗi tải danh sách: ' + profRes.error.message); }
     else { adminUI.users = profRes.data || []; }
     if (!visitRes.error && visitRes.data) { adminUI.visitStats = visitRes.data; }
+    if (!limRes.error && limRes.data && limRes.data.config) {
+      appLimits = Object.assign({}, appLimits, limRes.data.config);
+    }
     renderAdmin();
   }
 
@@ -973,10 +1072,47 @@
 
       ${onlineEmails.length ? `
         <div class="card" style="padding:12px 14px; font-size:12.5px;">
-          <strong style="color:var(--ok);">● Đang online (${onlineEmails.length}):</strong>
+          <strong style="color:var(--ok);">● Đang online (${onlineUsers.length} — gồm ${onlineEmails.length} tài khoản + ${onlineUsers.length - onlineEmails.length} khách):</strong>
           <span class="sub">${onlineEmails.map(e => esc(e)).join(', ')}</span>
         </div>
       ` : ''}
+
+      <!-- Admin Limits Settings for Guest & Registered (Test) Users -->
+      <div class="card stack-sm">
+        <div class="flex-between">
+          <h3 style="margin:0; font-size:15px;">⚙️ Cài đặt giới hạn Khách (Guest) &amp; Tài khoản dùng thử (Registered Test)</h3>
+          <span class="muted" style="font-size:11.5px;">Có hiệu lực ngay sau khi bấm Lưu</span>
+        </div>
+        <form class="half-grid" onsubmit="window.__NLS_ACT.saveAppLimits(event)">
+          <div class="drawer-box stack-sm">
+            <strong style="font-size:13px; color:var(--brand-text);">👀 Khách chưa đăng nhập (Guest User)</strong>
+            <label class="check-chip"><input id="limGuestEnabled" type="checkbox" ${appLimits.guest_enabled ? 'checked' : ''} /> Cho phép vào xem chế độ Khách không cần đăng nhập</label>
+            <div class="flex-between">
+              <label for="limGuestMax" style="font-size:12px; font-weight:600;">Số câu tối đa (1–40):</label>
+              <input id="limGuestMax" type="number" min="1" max="40" class="input" style="width:90px; background:var(--bg-surface);" value="${appLimits.guest_max_questions}" />
+            </div>
+            <div class="flex-wrap">
+              <label class="check-chip"><input id="limGuestExam" type="checkbox" ${appLimits.guest_allow_exam ? 'checked' : ''} /> Cho phép Thi thử</label>
+              <label class="check-chip"><input id="limGuestSearch" type="checkbox" ${appLimits.guest_allow_search ? 'checked' : ''} /> Cho phép Tra cứu</label>
+            </div>
+          </div>
+
+          <div class="drawer-box stack-sm">
+            <strong style="font-size:13px; color:var(--warn);">🧪 Đã đăng ký – Test User (Registered User)</strong>
+            <div class="flex-between">
+              <label for="limTestMax" style="font-size:12px; font-weight:600;">Số câu tối đa (1–40):</label>
+              <input id="limTestMax" type="number" min="1" max="40" class="input" style="width:90px; background:var(--bg-surface);" value="${appLimits.test_max_questions}" />
+            </div>
+            <div class="flex-wrap">
+              <label class="check-chip"><input id="limTestExam" type="checkbox" ${appLimits.test_allow_exam ? 'checked' : ''} /> Cho phép Thi thử</label>
+              <label class="check-chip"><input id="limTestSearch" type="checkbox" ${appLimits.test_allow_search ? 'checked' : ''} /> Cho phép Tra cứu</label>
+            </div>
+            <div style="margin-top:4px;">
+              <button type="submit" class="btn btn-primary btn-sm">💾 Lưu cấu hình giới hạn</button>
+            </div>
+          </div>
+        </form>
+      </div>
 
       <div class="card stack-sm">
         <div class="flex-between">
@@ -1005,10 +1141,10 @@
     `;
   }
 
-  function startPresence(prof) {
+  function startPresence(identityKey, email, name) {
     if (!sb || presenceChannel) return;
     try {
-      presenceChannel = sb.channel('nls-online-presence', { config: { presence: { key: prof.id } } });
+      presenceChannel = sb.channel('nls-online-presence', { config: { presence: { key: identityKey } } });
       presenceChannel.on('presence', { event: 'sync' }, () => {
         const st = presenceChannel.presenceState();
         const list = [];
@@ -1021,7 +1157,7 @@
       });
       presenceChannel.subscribe(async (status) => {
         if (status === 'SUBSCRIBED') {
-          await presenceChannel.track({ email: prof.email, name: prof.full_name || '', at: Date.now() });
+          await presenceChannel.track({ email: email || '', name: name || 'Khách', at: Date.now() });
         }
       });
     } catch (e) {}
@@ -1029,6 +1165,29 @@
 
   // ==================== ACTIONS ====================
   window.__NLS_ACT = {
+    openAuthScreen(mode) {
+      document.getElementById('btnContinueGuest').classList.toggle('hidden', !appLimits.guest_enabled);
+      showOnly('authScreen');
+      const btn = mode === 'register' ? document.getElementById('authTabRegister') : document.getElementById('authTabLogin');
+      if (btn) btn.click();
+    },
+    async saveAppLimits(e) {
+      e.preventDefault();
+      const newCfg = {
+        guest_enabled: document.getElementById('limGuestEnabled').checked,
+        guest_max_questions: Math.max(1, Math.min(40, Number(document.getElementById('limGuestMax').value) || 16)),
+        guest_allow_exam: document.getElementById('limGuestExam').checked,
+        guest_allow_search: document.getElementById('limGuestSearch').checked,
+        test_max_questions: Math.max(1, Math.min(40, Number(document.getElementById('limTestMax').value) || 40)),
+        test_allow_exam: document.getElementById('limTestExam').checked,
+        test_allow_search: document.getElementById('limTestSearch').checked
+      };
+      const { error } = await sb.from('app_settings').upsert({ id: 'limits', config: newCfg, updated_at: new Date().toISOString() });
+      if (error) { showToast('Lỗi lưu cấu hình: ' + error.message); return; }
+      appLimits = newCfg;
+      showToast('Đã lưu cài đặt giới hạn cho Guest & Test User!');
+      renderAdmin();
+    },
     goTab: switchTab,
     openUpgradeModal() {
       document.getElementById('upgradeUserEmail').textContent = currentProfile ? currentProfile.email : '';
@@ -1201,7 +1360,10 @@
     document.getElementById('btnOpenDrawer').addEventListener('click', () => toggleDrawer(true));
     document.getElementById('btnCloseDrawer').addEventListener('click', () => toggleDrawer(false));
     document.getElementById('drawerBackdrop').addEventListener('click', () => toggleDrawer(false));
-    document.getElementById('btnHeaderAccount').addEventListener('click', () => switchTab('account'));
+    document.getElementById('btnHeaderAccount').addEventListener('click', () => {
+      if (isGuestMode) window.__NLS_ACT.openAuthScreen('login');
+      else switchTab('account');
+    });
     document.getElementById('btnThemeToggle').addEventListener('click', () => {
       applyTheme(state.theme === 'dark' ? 'light' : 'dark');
       saveState();
@@ -1249,7 +1411,58 @@
     });
   }
 
+  async function loadAppLimits() {
+    try {
+      const { data } = await sb.from('app_settings').select('config').eq('id', 'limits').maybeSingle();
+      if (data && data.config) appLimits = Object.assign({}, appLimits, data.config);
+    } catch (e) {}
+  }
+
+  async function enterGuestMode() {
+    isGuestMode = true;
+    currentUser = null;
+    currentProfile = null;
+    isFullActive = false;
+    showOnly('loadingScreen');
+
+    const { data: bankRow, error: bErr } = await sb.from('question_banks').select('payload').eq('id', CFG.BANK_DEMO_ID || 'nls-hanoi-2026-demo').single();
+    if (bErr || !bankRow || !bankRow.payload) {
+      showOnly('authScreen');
+      return;
+    }
+    DATA = sliceDemoPayload(bankRow.payload, appLimits.guest_max_questions);
+    exam.cfg.topicId = DATA.topics[0] ? DATA.topics[0].id : '';
+    exam.cfg.videoId = DATA.videos[0] ? DATA.videos[0].id : '';
+
+    try { state = Object.assign(defaultState(), JSON.parse(localStorage.getItem(LOCAL_CACHE_PREFIX + 'guest') || '{}')); } catch (e) { state = defaultState(); }
+
+    try {
+      if (!sessionStorage.getItem('nls_visit_recorded')) {
+        sessionStorage.setItem('nls_visit_recorded', '1');
+        sb.rpc('record_visit').then(() => {}).catch(() => {});
+      }
+    } catch (e) {}
+
+    let guestKey = '';
+    try {
+      guestKey = sessionStorage.getItem('nls_guest_key') || ('guest-' + Math.random().toString(36).slice(2, 10));
+      sessionStorage.setItem('nls_guest_key', guestKey);
+    } catch (e) { guestKey = 'guest-' + Date.now(); }
+    startPresence(guestKey, '', 'Khách');
+
+    bindAppEventsOnce();
+    document.getElementById('navAdminBtn').classList.add('hidden');
+    setSyncPill('👀 Chế độ Khách', false);
+    updateHeaderUserUI();
+    document.getElementById('globalAudience').value = state.audience || 'all';
+    applyTheme(state.theme || 'light');
+    updateDrawerProgress();
+    showOnly('appMain');
+    switchTab('dashboard');
+  }
+
   async function enterSession(session) {
+    isGuestMode = false;
     currentUser = session.user;
     showOnly('loadingScreen');
 
@@ -1277,7 +1490,7 @@
       showOnly('authScreen');
       return;
     }
-    DATA = bankRow.payload;
+    DATA = isFullActive ? bankRow.payload : sliceDemoPayload(bankRow.payload, appLimits.test_max_questions);
     exam.cfg.topicId = DATA.topics[0] ? DATA.topics[0].id : '';
     exam.cfg.videoId = DATA.videos[0] ? DATA.videos[0].id : '';
 
@@ -1292,7 +1505,6 @@
       state = Object.assign(defaultState(), cloudSt || localSt || {});
     }
 
-    // Record visit once per browser session
     try {
       if (!sessionStorage.getItem('nls_visit_recorded')) {
         sessionStorage.setItem('nls_visit_recorded', '1');
@@ -1300,11 +1512,11 @@
       }
     } catch (e) {}
 
-    // Join Realtime Presence for online counter
-    startPresence(prof);
+    startPresence(prof.id, prof.email, prof.full_name || '');
 
     bindAppEventsOnce();
     document.getElementById('navAdminBtn').classList.toggle('hidden', prof.role !== 'admin');
+    setSyncPill('☁️ Đã đồng bộ', true);
     updateHeaderUserUI();
     document.getElementById('globalAudience').value = state.audience || 'all';
     applyTheme(state.theme || 'light');
@@ -1401,6 +1613,8 @@
       else showOnly('authScreen');
     });
 
+    document.getElementById('btnContinueGuest').addEventListener('click', () => enterGuestMode());
+
     document.getElementById('btnLockedLogout').addEventListener('click', async () => {
       await sb.auth.signOut();
       location.reload();
@@ -1428,11 +1642,17 @@
       }
     });
 
+    await loadAppLimits();
+
     const { data } = await sb.auth.getSession();
     if (data && data.session && !location.hash.includes('type=recovery')) {
       await enterSession(data.session);
     } else if (!location.hash.includes('type=recovery')) {
-      showOnly('authScreen');
+      if (appLimits.guest_enabled) {
+        await enterGuestMode();
+      } else {
+        showOnly('authScreen');
+      }
     }
   }
 
