@@ -19,22 +19,25 @@
     <div class="muted" style="font-size:12.5px;">Ôn thi Năng lực số Hà Nội · zizolab.com/nls</div>
   </div>
 
-  <!-- AUTH SCREEN (LOGIN / REGISTER) -->
+  <!-- AUTH SCREEN (LOGIN / REGISTER / FORGOT PASSWORD) -->
   <div id="authScreen" class="lock-screen hidden">
     <div class="lock-card">
-      <div class="flex-wrap" style="margin-bottom: 10px;">
-        <div class="brand-badge">NLS</div>
-        <div>
-          <div style="font-weight: 800; font-size: 16px;">Ôn thi Năng lực số Hà Nội</div>
-          <div class="muted" style="font-size: 12px;">Đăng ký miễn phí dùng thử · Nâng cấp Full mở đủ 905 câu</div>
+      <div class="flex-between" style="margin-bottom: 10px;">
+        <div class="flex-wrap">
+          <div class="brand-badge">NLS</div>
+          <div>
+            <div style="font-weight: 800; font-size: 16px;">Ôn thi Năng lực số Hà Nội</div>
+            <div class="muted" style="font-size: 12px;">Dùng thử miễn phí · Nâng cấp Full 905 câu</div>
+          </div>
         </div>
+        <a href="https://zizolab.com" class="btn btn-subtle btn-sm" title="Về trang chủ ZizoLab">🏠 Trang chủ</a>
       </div>
 
       <div id="configWarnBox" class="status-banner err hidden" style="margin-bottom: 12px; font-size: 12px;">
         Chưa cấu hình <code>config.js</code> (<code>SUPABASE_URL</code> &amp; <code>SUPABASE_ANON_KEY</code>).
       </div>
 
-      <div class="auth-tabs">
+      <div class="auth-tabs" id="authTabsWrap">
         <button id="authTabLogin" class="auth-tab active" type="button">Đăng nhập</button>
         <button id="authTabRegister" class="auth-tab" type="button">Đăng ký dùng thử</button>
       </div>
@@ -48,12 +51,16 @@
           <label for="authEmail" style="font-size: 12px; font-weight: 700;">Email</label>
           <input id="authEmail" class="input" type="email" required placeholder="email@domain.com" autocomplete="email" />
         </div>
-        <div class="stack-sm">
-          <label for="authPass" style="font-size: 12px; font-weight: 700;">Mật khẩu</label>
+        <div id="passGroup" class="stack-sm">
+          <div class="flex-between">
+            <label for="authPass" style="font-size: 12px; font-weight: 700;">Mật khẩu</label>
+            <button id="btnForgotMode" type="button" style="border:none; background:none; padding:0; font-size:12px; color:var(--brand-text); font-weight:600;">Quên mật khẩu?</button>
+          </div>
           <input id="authPass" class="input" type="password" required minlength="6" placeholder="Ít nhất 6 ký tự" autocomplete="current-password" />
         </div>
         <div id="authMsg" class="hidden" style="font-size: 12.5px; font-weight: 600;"></div>
         <button id="btnAuthSubmit" type="submit" class="btn btn-primary" style="width: 100%; padding: 11px; margin-top: 4px;">Đăng nhập</button>
+        <button id="btnBackToLogin" type="button" class="btn btn-subtle hidden" style="width: 100%;">← Quay lại đăng nhập</button>
       </form>
 
       <div class="author-box" style="margin-top: 18px;">
@@ -61,6 +68,20 @@
         <div><strong>Email:</strong> <a href="mailto:ngovietcuongkos@gmail.com">ngovietcuongkos@gmail.com</a> · <strong>Web:</strong> <a href="https://zizolab.com" target="_blank" rel="noopener">zizolab.com</a></div>
         <div style="margin-top: 4px;"><a href="./privacy.html" target="_blank" rel="noopener">Chính sách bảo mật</a></div>
       </div>
+    </div>
+  </div>
+
+  <!-- PASSWORD RECOVERY SCREEN (AFTER CLICKING EMAIL RESET LINK) -->
+  <div id="recoveryScreen" class="lock-screen hidden">
+    <div class="lock-card stack-sm">
+      <h2 style="margin:0; font-size:18px;">🔑 Đặt lại mật khẩu mới</h2>
+      <div class="muted" style="font-size:13px;">Nhập mật khẩu mới (ít nhất 6 ký tự) cho tài khoản của bạn.</div>
+      <form id="recoveryForm" class="stack-sm">
+        <input id="recNewPass" class="input" type="password" required minlength="6" placeholder="Mật khẩu mới" />
+        <input id="recNewPass2" class="input" type="password" required minlength="6" placeholder="Nhập lại mật khẩu mới" />
+        <div id="recMsg" class="hidden" style="font-size:12.5px; font-weight:600;"></div>
+        <button type="submit" class="btn btn-ok" style="width:100%;">Lưu mật khẩu mới</button>
+      </form>
     </div>
   </div>
 
@@ -88,88 +109,82 @@
             <line x1="3" y1="18" x2="21" y2="18"></line>
           </svg>
         </button>
-        <div class="brand-badge">NLS</div>
+        <a href="https://zizolab.com" class="brand-badge" style="text-decoration:none;" title="Về trang chủ ZizoLab">NLS</a>
         <div class="header-titles">
           <div class="header-title">Ôn thi Năng lực số Hà Nội</div>
           <div id="headerBreadcrumb" class="header-sub">Tổng quan</div>
         </div>
       </div>
+
       <div class="header-right">
-        <span id="tierHeaderPill" class="saved-pill"></span>
         <span id="syncPill" class="saved-pill">☁️ Đã đồng bộ</span>
         <button id="btnThemeToggle" class="icon-btn" title="Đổi giao diện Sáng / Tối" aria-label="Đổi giao diện">🌙</button>
+        <!-- User Account Button (Top Right) -->
+        <button id="btnHeaderAccount" class="user-menu-btn" title="Cài đặt tài khoản & Nâng cấp Full">
+          <span id="headerUserAvatar" class="user-avatar">U</span>
+          <span id="headerUserName" class="user-name-text">Tài khoản</span>
+          <span id="headerTierTag" class="tag" style="font-size:10.5px; padding:1px 6px;">Test</span>
+        </button>
       </div>
     </header>
 
-    <!-- Slide-over Drawer Menu -->
-    <div id="drawerOverlay" class="drawer-overlay hidden">
-      <aside class="drawer-panel">
-        <div>
-          <div class="drawer-head">
-            <strong style="font-size: 14px;">Menu chức năng</strong>
-            <button id="btnCloseDrawer" class="icon-btn" style="width: 32px; height: 32px;" title="Đóng menu">✕</button>
-          </div>
-          <nav class="drawer-nav" id="drawerNav">
-            <button class="nav-item active" data-tab="dashboard">🏠 <span>Tổng quan</span></button>
-            <button class="nav-item" data-tab="practice">📘 <span>Luyện thi</span></button>
-            <button class="nav-item" data-tab="exam">⏱️ <span>Thi thử</span></button>
-            <button class="nav-item" data-tab="stats">📊 <span>Thống kê & Sổ lỗi</span></button>
-            <button class="nav-item" data-tab="search">🔍 <span>Tra cứu câu hỏi</span></button>
-            <button id="navAdminBtn" class="nav-item hidden" data-tab="admin">🛡️ <span>Quản trị học viên</span></button>
-          </nav>
+    <div class="app-body-layout">
+      <!-- Persistent Sidebar on PC (>=960px) / Slide-over Drawer on Mobile -->
+      <div id="drawerOverlay" class="drawer-overlay hidden">
+        <aside class="drawer-panel">
+          <div>
+            <div class="drawer-head">
+              <strong style="font-size: 14px;">Menu chức năng</strong>
+              <button id="btnCloseDrawer" class="icon-btn" style="width: 32px; height: 32px;" title="Đóng menu">✕</button>
+            </div>
+            <nav class="drawer-nav" id="drawerNav">
+              <a class="nav-item" href="https://zizolab.com" style="text-decoration:none;">🌐 <span>Trang chủ ZizoLab</span></a>
+              <button class="nav-item active" data-tab="dashboard">🏠 <span>Tổng quan</span></button>
+              <button class="nav-item" data-tab="practice">📘 <span>Luyện thi</span></button>
+              <button class="nav-item" data-tab="exam">⏱️ <span>Thi thử</span></button>
+              <button class="nav-item" data-tab="stats">📊 <span>Thống kê & Sổ lỗi</span></button>
+              <button class="nav-item" data-tab="search">🔍 <span>Tra cứu câu hỏi</span></button>
+              <button class="nav-item" data-tab="account">👤 <span>Tài khoản của tôi</span></button>
+              <button id="navAdminBtn" class="nav-item hidden" data-tab="admin">🛡️ <span>Quản trị (Admin)</span></button>
+            </nav>
 
-          <div class="drawer-box" style="margin-top: 14px;">
-            <div style="font-weight: 700; margin-bottom: 6px;">Đối tượng ôn tập</div>
-            <select id="globalAudience" class="select" style="width: 100%; background: var(--bg-surface);">
-              <option value="all">Tất cả</option>
-              <option value="chung">Đối tượng Chung</option>
-              <option value="lanhdao">Chỉ Lãnh đạo, quản lý</option>
-            </select>
-            <div class="flex-between" style="margin-top: 10px; font-size: 11px;">
-              <span class="muted">Đã tô xanh</span>
-              <strong id="drawerGreenCount" style="color: var(--ok);">0 / 0</strong>
-            </div>
-            <div class="pbar-track" style="margin-top: 5px;">
-              <div id="drawerGreenBar" class="pbar-ok" style="width: 0%;"></div>
-            </div>
-          </div>
-
-          <!-- Account & Plan Info -->
-          <div class="drawer-box" style="margin-top: 10px;">
-            <div class="flex-between">
-              <div id="drawerUserName" style="font-weight: 700; font-size: 13px;"></div>
-              <span id="drawerTierBadge" class="tag"></span>
-            </div>
-            <div id="drawerUserEmail" class="muted" style="font-size: 11.5px; word-break: break-all; margin-top: 2px;"></div>
-            <div id="drawerExpiryText" style="font-size: 11.5px; margin-top: 4px;"></div>
-            <div id="drawerUpgradeWrap" class="hidden" style="margin-top: 8px;">
-              <button class="btn btn-primary btn-sm" style="width:100%;" onclick="window.__NLS_ACT.openUpgradeModal()">⭐ Nâng cấp Full (905 câu)</button>
-            </div>
-            <div class="flex-wrap" style="margin-top: 8px;">
-              <button id="btnLogout" class="btn btn-subtle btn-sm">Đăng xuất</button>
-              <button id="btnDeleteAccount" class="btn btn-outline-err btn-sm">Xóa tài khoản</button>
+            <div class="drawer-box" style="margin-top: 14px;">
+              <div style="font-weight: 700; margin-bottom: 6px;">Đối tượng ôn tập</div>
+              <select id="globalAudience" class="select" style="width: 100%; background: var(--bg-surface);">
+                <option value="all">Tất cả</option>
+                <option value="chung">Đối tượng Chung</option>
+                <option value="lanhdao">Chỉ Lãnh đạo, quản lý</option>
+              </select>
+              <div class="flex-between" style="margin-top: 10px; font-size: 11px;">
+                <span class="muted">Đã tô xanh</span>
+                <strong id="drawerGreenCount" style="color: var(--ok);">0 / 0</strong>
+              </div>
+              <div class="pbar-track" style="margin-top: 5px;">
+                <div id="drawerGreenBar" class="pbar-ok" style="width: 0%;"></div>
+              </div>
             </div>
           </div>
-        </div>
 
-        <div class="author-box">
-          <div style="font-weight: 700; color: var(--text-main); margin-bottom: 4px;">Giới thiệu</div>
-          <div><strong>Tác giả:</strong> Ngô Việt Cường</div>
-          <div><strong>Email:</strong> <a href="mailto:ngovietcuongkos@gmail.com">ngovietcuongkos@gmail.com</a></div>
-          <div><strong>Web:</strong> <a href="https://zizolab.com" target="_blank" rel="noopener">zizolab.com</a> · <a href="./privacy.html" target="_blank" rel="noopener">Bảo mật</a></div>
-        </div>
-      </aside>
-      <div id="drawerBackdrop" class="drawer-backdrop"></div>
+          <div class="author-box">
+            <div style="font-weight: 700; color: var(--text-main); margin-bottom: 4px;">Giới thiệu</div>
+            <div><strong>Tác giả:</strong> Ngô Việt Cường</div>
+            <div><strong>Email:</strong> <a href="mailto:ngovietcuongkos@gmail.com">ngovietcuongkos@gmail.com</a></div>
+            <div><strong>Web:</strong> <a href="https://zizolab.com" target="_blank" rel="noopener">zizolab.com</a> · <a href="./privacy.html" target="_blank" rel="noopener">Bảo mật</a></div>
+          </div>
+        </aside>
+        <div id="drawerBackdrop" class="drawer-backdrop"></div>
+      </div>
+
+      <main class="main-wrap">
+        <section id="tab-dashboard" class="tab-panel stack-md"></section>
+        <section id="tab-practice" class="tab-panel stack-md hidden"></section>
+        <section id="tab-exam" class="tab-panel stack-md hidden"></section>
+        <section id="tab-stats" class="tab-panel stack-md hidden"></section>
+        <section id="tab-search" class="tab-panel stack-md hidden"></section>
+        <section id="tab-account" class="tab-panel stack-md hidden"></section>
+        <section id="tab-admin" class="tab-panel stack-md hidden"></section>
+      </main>
     </div>
-
-    <main class="main-wrap">
-      <section id="tab-dashboard" class="tab-panel stack-md"></section>
-      <section id="tab-practice" class="tab-panel stack-md hidden"></section>
-      <section id="tab-exam" class="tab-panel stack-md hidden"></section>
-      <section id="tab-stats" class="tab-panel stack-md hidden"></section>
-      <section id="tab-search" class="tab-panel stack-md hidden"></section>
-      <section id="tab-admin" class="tab-panel stack-md hidden"></section>
-    </main>
 
     <nav class="mobile-bottom-nav" id="mobileNav">
       <button class="mob-nav-btn active" data-tab="dashboard"><span>🏠</span><span>Trang chủ</span></button>
@@ -181,8 +196,8 @@
   </div>
 
   <!-- UPGRADE TO FULL MODAL -->
-  <div id="upgradeModal" class="drawer-overlay hidden" style="align-items:center; justify-content:center; padding:16px;">
-    <div class="drawer-backdrop" style="position:fixed; inset:0;" onclick="window.__NLS_ACT.closeUpgradeModal()"></div>
+  <div id="upgradeModal" class="drawer-overlay hidden" style="position:fixed !important; inset:0 !important; width:auto !important; height:auto !important; display:flex !important; align-items:center; justify-content:center; padding:16px; z-index:80;">
+    <div class="drawer-backdrop" style="position:fixed; inset:0; display:block !important;" onclick="window.__NLS_ACT.closeUpgradeModal()"></div>
     <div class="lock-card stack-sm" style="position:relative; z-index:2; max-width:460px;">
       <div class="flex-between">
         <strong style="font-size:16px;">⭐ Nâng cấp tài khoản Full User</strong>
@@ -192,8 +207,8 @@
         Gói <strong>Full User</strong> (theo tháng hoặc theo năm) mở khóa toàn bộ:
         <ul style="margin:6px 0 0; padding-left:18px; line-height:1.7;">
           <li>Đầy đủ <strong>905 câu hỏi</strong> (8 nhóm năng lực, 20 chuyên đề, 60 video).</li>
-          <li>Mở khóa toàn bộ chế độ <strong>Thi thử</strong> (Đề cuối khóa 50 câu/45 phút, sau chuyên đề, sau bài học, tự cấu hình).</li>
-          <li>Tra cứu toàn văn 905 câu, đồng bộ tiến độ đám mây PC &amp; Điện thoại.</li>
+          <li>Mở khóa toàn bộ chế độ <strong>Thi thử</strong> (50 câu/45 phút/80%, sau chuyên đề, sau video, tự cấu hình).</li>
+          <li>Tra cứu toàn văn 905 câu, đồng bộ tiến độ PC &amp; Điện thoại.</li>
         </ul>
       </div>
       <div class="device-code-box" style="margin:6px 0;">

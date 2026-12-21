@@ -1,10 +1,11 @@
----
+﻿---
 name: Zizo QR
-summary: Tạo và quét mã QR (link, Wi-Fi, danh thiếp) không cần mạng.
+summary: Táº¡o vÃ  quÃ©t mÃ£ QR (link, Wi-Fi, danh thiáº¿p) khÃ´ng cáº§n máº¡ng.
 category: tool
 platforms: [Android, iOS]
 status: planned
 order: 12
+hidden: true
 ---
 
-Ý tưởng: công cụ gọn nhẹ để tạo mã QR cho đường link, mạng Wi-Fi hay danh thiếp, và quét mã QR ngay trên máy, không cần kết nối Internet.
+Ã tÆ°á»Ÿng: cÃ´ng cá»¥ gá»n nháº¹ Ä‘á»ƒ táº¡o mÃ£ QR cho Ä‘Æ°á»ng link, máº¡ng Wi-Fi hay danh thiáº¿p, vÃ  quÃ©t mÃ£ QR ngay trÃªn mÃ¡y, khÃ´ng cáº§n káº¿t ná»‘i Internet.

@@ -27,7 +27,7 @@ export const ui = {
     'home.title': 'ZizoLab — Sản phẩm',
     'home.description':
       'ZizoLab xây dựng phần mềm, công cụ và giải pháp thông minh: ứng dụng di động, máy tính và IoT.',
-    'home.tagline': 'Beyond the Possible.',
+    'home.tagline': 'ZizoLab — Ứng dụng & Công cụ số',
     'home.lead': 'Xây dựng phần mềm, công cụ và giải pháp thông minh cho một tương lai số tốt đẹp hơn.',
     'home.productsHeading': 'Sản phẩm',
 
@@ -91,7 +91,7 @@ export const ui = {
     'home.title': 'ZizoLab — Products',
     'home.description':
       'ZizoLab builds software, tools and intelligent solutions: mobile, desktop and IoT apps.',
-    'home.tagline': 'Beyond the Possible.',
+    'home.tagline': 'ZizoLab — Digital Apps & Tools',
     'home.lead': 'Building software, tools and intelligent solutions for a better digital future.',
     'home.productsHeading': 'Products',
 

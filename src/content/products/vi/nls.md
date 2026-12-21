@@ -5,6 +5,7 @@ platforms: ["Web", "PWA"]
 plannedPlatforms: ["Android", "iOS"]
 status: "beta"
 category: "app"
+icon: "nls"
 appUrl: "/nls/"
 order: 1
 hidden: false

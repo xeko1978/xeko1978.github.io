@@ -7,7 +7,6 @@ interface Props {
 }
 
 const { name, icon, alt, size = 64 } = Astro.props;
-// Chưa có icon -> hiện ô chữ cái đầu tạm thời
 const initials = name
   .split(/\s+/)
   .map((w) => w[0])
@@ -17,7 +16,16 @@ const initials = name
 ---
 
 {
-  icon ? (
+  icon === 'nls' ? (
+    <img
+      class="product-icon"
+      src="/nls/icon.svg"
+      alt={alt}
+      width={size}
+      height={size}
+      loading="lazy"
+    />
+  ) : icon ? (
     <picture>
       <source srcset={`/images/icons/${icon}-256.webp`} type="image/webp" />
       <img
