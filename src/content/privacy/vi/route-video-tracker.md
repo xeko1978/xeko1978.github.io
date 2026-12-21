@@ -1,4 +1,4 @@
----
+﻿---
 title: Chính sách quyền riêng tư — Route Video Tracker
 description: Chính sách quyền riêng tư của ứng dụng Route Video Tracker (bản nháp).
 updated: 2026-12-08
@@ -27,4 +27,4 @@ Dịch vụ bản đồ được dùng để hiển thị hành trình và dữ 
 
 ## Liên hệ
 
-[zizolab@gmail.com](mailto:zizolab@gmail.com)
+[zizolabsp@gmail.com](mailto:zizolabsp@gmail.com)

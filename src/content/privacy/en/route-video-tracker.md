@@ -1,4 +1,4 @@
----
+﻿---
 title: Privacy policy — Route Video Tracker
 description: Privacy policy for the Route Video Tracker app (draft).
 updated: 2026-12-08
@@ -27,4 +27,4 @@ The map service used to display routes and what data is sent to it: [CẦN BỔ 
 
 ## Contact
 
-[zizolab@gmail.com](mailto:zizolab@gmail.com)
+[zizolabsp@gmail.com](mailto:zizolabsp@gmail.com)

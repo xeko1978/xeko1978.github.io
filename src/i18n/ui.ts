@@ -1,4 +1,4 @@
-// Chữ của giao diện (menu, nút bấm, nhãn). Nội dung sản phẩm nằm trong src/content/.
+﻿// Chữ của giao diện (menu, nút bấm, nhãn). Nội dung sản phẩm nằm trong src/content/.
 
 export const languages = {
   vi: 'Tiếng Việt',
@@ -10,7 +10,7 @@ export const defaultLang: Lang = 'vi';
 
 export const site = {
   name: 'ZizoLab',
-  email: 'zizolab@gmail.com',
+  email: 'zizolabsp@gmail.com',
 };
 
 export const ui = {

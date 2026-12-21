@@ -1,4 +1,4 @@
----
+﻿---
 title: Privacy policy
 description: Privacy policy for the zizolab.com website.
 updated: 2026-12-08
@@ -23,4 +23,4 @@ If you contact us by email, we use your email address and message only to reply 
 
 ## Contact
 
-For any privacy question, please email [zizolab@gmail.com](mailto:zizolab@gmail.com).
+For any privacy question, please email [zizolabsp@gmail.com](mailto:zizolabsp@gmail.com).

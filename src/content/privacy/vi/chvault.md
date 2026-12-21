@@ -1,4 +1,4 @@
----
+﻿---
 title: Chính sách quyền riêng tư — CHVault
 description: Chính sách quyền riêng tư của ứng dụng CHVault (bản nháp).
 updated: 2026-12-08
@@ -33,4 +33,4 @@ Cách người dùng xóa toàn bộ dữ liệu: [CẦN BỔ SUNG]
 
 ## Liên hệ
 
-[zizolab@gmail.com](mailto:zizolab@gmail.com)
+[zizolabsp@gmail.com](mailto:zizolabsp@gmail.com)

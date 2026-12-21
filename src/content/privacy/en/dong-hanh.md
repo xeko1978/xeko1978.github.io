@@ -1,4 +1,4 @@
----
+﻿---
 title: Privacy policy — Companion App
 description: Privacy policy for the Companion App, including how children's data is handled (draft).
 updated: 2026-12-08
@@ -21,4 +21,4 @@ This app is used by minors. Before release, this section will state clearly:
 
 ## Contact
 
-Parents or guardians with questions about a child's data, please email [zizolab@gmail.com](mailto:zizolab@gmail.com).
+Parents or guardians with questions about a child's data, please email [zizolabsp@gmail.com](mailto:zizolabsp@gmail.com).

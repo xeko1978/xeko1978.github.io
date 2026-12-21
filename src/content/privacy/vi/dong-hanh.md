@@ -1,4 +1,4 @@
----
+﻿---
 title: Chính sách quyền riêng tư — App Đồng Hành
 description: Chính sách quyền riêng tư của App Đồng Hành, gồm cách xử lý dữ liệu của trẻ em (bản nháp).
 updated: 2026-12-08
@@ -21,4 +21,4 @@ App Đồng Hành được thiết kế cho trẻ em tự kỷ, nên quyền ri�
 
 ## Liên hệ
 
-Cha mẹ hoặc người giám hộ có thắc mắc về dữ liệu của trẻ, vui lòng gửi email tới [zizolab@gmail.com](mailto:zizolab@gmail.com).
+Cha mẹ hoặc người giám hộ có thắc mắc về dữ liệu của trẻ, vui lòng gửi email tới [zizolabsp@gmail.com](mailto:zizolabsp@gmail.com).

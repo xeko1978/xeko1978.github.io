@@ -1,4 +1,4 @@
----
+﻿---
 title: Chính sách quyền riêng tư
 description: Chính sách quyền riêng tư của website zizolab.com.
 updated: 2026-12-08
@@ -23,4 +23,4 @@ Nếu bạn liên hệ qua email, chúng tôi chỉ dùng địa chỉ email và
 
 ## Liên hệ
 
-Mọi câu hỏi về quyền riêng tư, vui lòng gửi email tới [zizolab@gmail.com](mailto:zizolab@gmail.com).
+Mọi câu hỏi về quyền riêng tư, vui lòng gửi email tới [zizolabsp@gmail.com](mailto:zizolabsp@gmail.com).

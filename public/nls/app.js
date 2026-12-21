@@ -1,4 +1,4 @@
-(function () {
+﻿(function () {
   'use strict';
 
   const CFG = window.NLS_WEB_CONFIG || {};
@@ -97,7 +97,7 @@
   }
 
   function getContactButtonsHtml() {
-    const email = CFG.CONTACT_EMAIL || 'ngovietcuongkos@gmail.com';
+    const email = CFG.CONTACT_EMAIL || 'zizolabsp@gmail.com';
     const zalo = CFG.CONTACT_ZALO || '';
     const zaloLabel = CFG.CONTACT_ZALO_LABEL || 'Nhắn Zalo';
     const subj = encodeURIComponent('Đăng ký nâng cấp Full User - Ôn thi Năng lực số Hà Nội');

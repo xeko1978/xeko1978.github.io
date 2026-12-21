@@ -1,4 +1,4 @@
----
+﻿---
 title: "Privacy Policy – Hanoi Digital Competency Quiz"
 description: "Privacy policy and user data handling for the Hanoi Digital Competency Quiz app (zizolab.com/nls/)."
 updated: 2026-12-21
@@ -15,4 +15,4 @@ The **Hanoi Digital Competency Quiz** application at `https://zizolab.com/nls/` 
 Data is used solely for authentication, account tier management (Test / Full), and syncing your study progress across devices. We **never** sell or share your personal data with third parties for advertising.
 
 ## 3. Storage & Account Deletion
-Data is securely stored on Supabase (PostgreSQL) with HTTPS encryption and Row Level Security. You can permanently delete your account and all associated data anytime inside the app via **Menu (☰) → Delete Account**, or by emailing **ngovietcuongkos@gmail.com**.
+Data is securely stored on Supabase (PostgreSQL) with HTTPS encryption and Row Level Security. You can permanently delete your account and all associated data anytime inside the app via **Menu (☰) → Delete Account**, or by emailing **zizolabsp@gmail.com**.

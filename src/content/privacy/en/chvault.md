@@ -1,4 +1,4 @@
----
+﻿---
 title: Privacy policy — CHVault
 description: Privacy policy for the CHVault app (draft).
 updated: 2026-12-08
@@ -33,4 +33,4 @@ How users delete all their data: [CẦN BỔ SUNG]
 
 ## Contact
 
-[zizolab@gmail.com](mailto:zizolab@gmail.com)
+[zizolabsp@gmail.com](mailto:zizolabsp@gmail.com)
