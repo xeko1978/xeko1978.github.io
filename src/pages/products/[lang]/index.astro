@@ -19,7 +19,7 @@ const isVi = lang === 'vi';
 ---
 
 <BaseLayout lang={lang} title={t('home.title')} description={t('home.description')}>
-  <!-- Studio Minimalist Airy Hero -->
+  <!-- Compact Studio Hero -->
   <section class="studio-hero">
     <div class="studio-pill">
       <span class="studio-dot"></span>
@@ -33,32 +33,34 @@ const isVi = lang === 'vi';
     <p class="studio-lead">{t('home.lead')}</p>
   </section>
 
-  <!-- Featured Product Card -->
+  <!-- Featured Product Card (Unified Logo + [Title + Badge] + Desc structure) -->
   {featured && (
     <section class="featured-card">
       <div class="featured-main">
-        <div class="featured-head">
-          <ProductIcon name={featured.data.name} icon={featured.data.icon} alt={t('product.iconAlt', { name: featured.data.name })} size={60} />
-          <div>
-            <span class="featured-badge">
-              {t(`status.${featured.data.status}`)} · {featured.data.platforms.join(' & ')}
-            </span>
-            <h2 class="featured-name">{featured.data.name}</h2>
+        <div class="product-row-layout">
+          <ProductIcon name={featured.data.name} icon={featured.data.icon} alt={t('product.iconAlt', { name: featured.data.name })} size={56} />
+          <div class="product-row-body">
+            <div class="secondary-head">
+              <h2 class="featured-name">{featured.data.name}</h2>
+              <span class="featured-badge">
+                {t(`status.${featured.data.status}`)} · {featured.data.platforms.join(' & ')}
+              </span>
+            </div>
+            <p class="featured-desc">{featured.data.summary}</p>
+            <div class="featured-actions">
+              <a class="button" href={featured.data.appUrl || url('products', lang, featured.slug)}>
+                {isVi ? 'Mở ứng dụng ngay →' : 'Open Web App →'}
+              </a>
+              {featuredHasDocs && (
+                <a class="button button-secondary" href={url('docs', lang, featured.slug)}>
+                  {isVi ? 'Tài liệu hướng dẫn' : 'Documentation'}
+                </a>
+              )}
+              <a class="button button-secondary" href={url('products', lang, featured.slug)}>
+                {t('product.details')}
+              </a>
+            </div>
           </div>
-        </div>
-        <p class="featured-desc">{featured.data.summary}</p>
-        <div class="featured-actions">
-          <a class="button" href={featured.data.appUrl || url('products', lang, featured.slug)}>
-            {isVi ? 'Mở ứng dụng ngay →' : 'Open Web App →'}
-          </a>
-          {featuredHasDocs && (
-            <a class="button button-secondary" href={url('docs', lang, featured.slug)}>
-              {isVi ? 'Tài liệu hướng dẫn' : 'Documentation'}
-            </a>
-          )}
-          <a class="button button-secondary" href={url('products', lang, featured.slug)}>
-            {t('product.details')}
-          </a>
         </div>
       </div>
 
@@ -86,13 +88,13 @@ const isVi = lang === 'vi';
     </section>
   )}
 
-  <!-- Secondary Products + ZizoLab Commitments -->
-  <section class="studio-bottom">
-    <div class="studio-others">
+  <!-- Secondary Products (Unified Structure) -->
+  {others.length > 0 && (
+    <section class="studio-others">
       {others.map((p) => (
         <article class="card secondary-card">
           <a class="secondary-link" href={p.data.appUrl || url('products', lang, p.slug)}>
-            <ProductIcon name={p.data.name} icon={p.data.icon} alt={t('product.iconAlt', { name: p.data.name })} size={52} />
+            <ProductIcon name={p.data.name} icon={p.data.icon} alt={t('product.iconAlt', { name: p.data.name })} size={56} />
             <div class="secondary-body">
               <div class="secondary-head">
                 <h3>{p.data.name}</h3>
@@ -110,15 +112,16 @@ const isVi = lang === 'vi';
           </a>
         </article>
       ))}
-    </div>
+    </section>
+  )}
 
-    <aside class="commit-card">
-      <h3>{isVi ? 'Cam kết của ZizoLab' : 'ZizoLab Principles'}</h3>
-      <ul>
-        <li>{isVi ? '✓ Giao diện tinh gọn, dễ dùng trên PC & điện thoại' : '✓ Clean UI on both desktop & mobile'}</li>
-        <li>{isVi ? '✓ Không quảng cáo gây nhiễu, không theo dõi' : '✓ Zero ads, zero third-party tracking'}</li>
-        <li>{isVi ? '✓ Minh bạch quyền riêng tư & dữ liệu người dùng' : '✓ Transparent privacy & full user control'}</li>
-      </ul>
-    </aside>
+  <!-- Bottom Full-Width ZizoLab Commitments Bar -->
+  <section class="commit-card commit-bottom">
+    <h3>{isVi ? 'Cam kết của ZizoLab' : 'ZizoLab Principles'}</h3>
+    <ul class="commit-grid">
+      <li>{isVi ? '✓ Giao diện tinh gọn, dễ dùng trên PC & điện thoại' : '✓ Clean UI on both desktop & mobile'}</li>
+      <li>{isVi ? '✓ Không quảng cáo gây nhiễu, không theo dõi' : '✓ Zero ads, zero third-party tracking'}</li>
+      <li>{isVi ? '✓ Minh bạch quyền riêng tư & dữ liệu người dùng' : '✓ Transparent privacy & full user control'}</li>
+    </ul>
   </section>
 </BaseLayout>
