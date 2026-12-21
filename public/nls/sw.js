@@ -1,5 +1,5 @@
-const CACHE_NAME = 'nls-zizolab-v7';
-const STATIC_ASSETS = ['./', './index.html', './styles.css', './config.js', './app.js', './manifest.json', './icon.svg'];
+const CACHE_NAME = 'nls-zizolab-v8';
+const STATIC_ASSETS = ['./', './index.html', './styles.css', './config.js', './app.js', './snow.js', './manifest.json', './icon.svg'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(STATIC_ASSETS)).catch(() => {}));
