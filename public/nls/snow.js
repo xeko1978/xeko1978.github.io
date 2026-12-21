@@ -23,13 +23,13 @@
     return document.documentElement.getAttribute('data-theme') === 'dark';
   }
 
-  // Only show gentle snowfall on Login screen or Home (Overview) tab — auto-hide in Practice/Exam/etc.
+  // Only show gentle snowfall on Login screen or Dashboard (Overview) tab — auto-hide in Practice/Exam/etc.
   function isAllowedView() {
     var auth = document.getElementById('authScreen');
     if (auth && !auth.classList.contains('hidden')) return true;
-    var appShell = document.getElementById('appShell');
-    var homeTab = document.getElementById('tab-home');
-    if (appShell && !appShell.classList.contains('hidden') && homeTab && !homeTab.classList.contains('hidden')) {
+    var appMain = document.getElementById('appMain');
+    var dashTab = document.getElementById('tab-dashboard');
+    if (appMain && !appMain.classList.contains('hidden') && dashTab && !dashTab.classList.contains('hidden')) {
       return true;
     }
     return false;
@@ -159,7 +159,7 @@
 
   // Watch view/tab visibility changes to auto-pause snow during Practice/Exam
   var obs = new MutationObserver(updateState);
-  ['authScreen', 'appShell', 'tab-home'].forEach(function (id) {
+  ['authScreen', 'appMain', 'tab-dashboard'].forEach(function (id) {
     var el = document.getElementById(id);
     if (el) obs.observe(el, { attributes: true, attributeFilter: ['class'] });
   });

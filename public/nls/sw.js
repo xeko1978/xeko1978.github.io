@@ -1,4 +1,4 @@
-const CACHE_NAME = 'nls-zizolab-v9';
+const CACHE_NAME = 'nls-zizolab-v10';
 const STATIC_ASSETS = ['./', './index.html', './styles.css', './config.js', './app.js', './snow.js', './manifest.json', './icon.svg'];
 
 self.addEventListener('install', (e) => {

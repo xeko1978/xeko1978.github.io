@@ -186,6 +186,7 @@
   function applyTheme(t) {
     state.theme = t;
     document.documentElement.setAttribute('data-theme', t);
+    try { localStorage.setItem('zizolab_nls_theme', t); } catch (e) {}
     const btn = document.getElementById('btnThemeToggle');
     if (btn) btn.textContent = t === 'dark' ? '☀️' : '🌙';
   }
@@ -1388,7 +1389,9 @@
           const imported = JSON.parse(String(reader.result));
           if (!imported || typeof imported !== 'object') throw new Error();
           state = Object.assign(defaultState(), imported);
-          applyTheme(state.theme || 'light');
+          let savedTheme = 'light';
+    try { savedTheme = localStorage.getItem('zizolab_nls_theme') || 'light'; } catch (e) {}
+    applyTheme(savedTheme);
           saveState();
           switchTab(currentTab);
           showToast('Đã nhập sao lưu & đồng bộ đám mây!');
@@ -1455,7 +1458,9 @@
     setSyncPill('👀 Chế độ Khách', false);
     updateHeaderUserUI();
     document.getElementById('globalAudience').value = state.audience || 'all';
-    applyTheme(state.theme || 'light');
+    let savedTheme = 'light';
+    try { savedTheme = localStorage.getItem('zizolab_nls_theme') || 'light'; } catch (e) {}
+    applyTheme(savedTheme);
     updateDrawerProgress();
     showOnly('appMain');
     switchTab('dashboard');
@@ -1519,7 +1524,9 @@
     setSyncPill('☁️ Đã đồng bộ', true);
     updateHeaderUserUI();
     document.getElementById('globalAudience').value = state.audience || 'all';
-    applyTheme(state.theme || 'light');
+    let savedTheme = 'light';
+    try { savedTheme = localStorage.getItem('zizolab_nls_theme') || 'light'; } catch (e) {}
+    applyTheme(savedTheme);
     updateDrawerProgress();
     showOnly('appMain');
     switchTab('dashboard');
