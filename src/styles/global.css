@@ -37,7 +37,7 @@ body {
 
 main {
   flex: 1;
-  padding-block: 1rem 2.75rem;
+  padding-block: 0.6rem 2.25rem;
 }
 
 img { max-width: 100%; height: auto; }
@@ -362,44 +362,24 @@ h3 { font-size: 1.12rem; font-weight: 700; }
 /* ===== Studio Minimalist Homepage (Template A) ===== */
 .studio-hero {
   text-align: center;
-  padding: 1.15rem 1rem 1.15rem;
-  margin-bottom: 1.15rem;
-  border-radius: 20px;
-  background: radial-gradient(circle at 50% 0%, #eff6ff 0%, #f8fafc 78%);
-}
-.studio-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  padding: 0.24rem 0.78rem;
-  border-radius: 999px;
-  background: #eff6ff;
-  border: 1px solid #bfdbfe;
-  color: #1d4ed8;
-  font-size: 0.75rem;
-  font-weight: 700;
-  margin-bottom: 0.65rem;
-}
-.studio-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #2563eb;
-  flex-shrink: 0;
+  padding: 0.65rem 0.75rem 0.75rem;
+  margin-bottom: 0.9rem;
+  border-radius: 16px;
+  background: radial-gradient(circle at 50% 0%, #eff6ff 0%, #f8fafc 80%);
 }
 .studio-title {
-  font-size: clamp(1.3rem, 2.7vw, 1.85rem);
+  font-size: clamp(1.18rem, 2.3vw, 1.55rem);
   font-weight: 800;
-  line-height: 1.28;
-  letter-spacing: -0.02em;
-  max-width: 34ch;
-  margin: 0 auto 0.45rem;
-  color: #0f172a;
+  line-height: 1.32;
+  letter-spacing: -0.015em;
+  max-width: 48ch;
+  margin: 0 auto 0.35rem;
+  color: #1d4ed8;
 }
-.studio-lead {
+.studio-sub-line {
   color: var(--muted);
-  font-size: 0.94rem;
-  max-width: 58ch;
+  font-size: 0.86rem;
+  font-weight: 500;
   margin: 0 auto;
 }
 
@@ -481,20 +461,26 @@ h3 { font-size: 1.12rem; font-weight: 700; }
 @media (min-width: 640px) {
   .featured-actions {
     flex-direction: row;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
+    gap: 0.5rem;
   }
   .featured-actions .btn-cta-main {
     width: auto;
+    white-space: nowrap;
+    padding: 0.55rem 0.95rem;
+    font-size: 0.88rem;
   }
   .featured-sub-actions {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+    gap: 0.5rem;
   }
   .featured-sub-actions .button {
     width: auto;
-    padding: 0.6rem 1.05rem;
-    font-size: 0.9rem;
+    white-space: nowrap;
+    padding: 0.55rem 0.9rem;
+    font-size: 0.88rem;
   }
 }
 .button-secondary {

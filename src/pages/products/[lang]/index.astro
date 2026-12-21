@@ -21,19 +21,13 @@ const isVi = lang === 'vi';
 <BaseLayout lang={lang} title={t('home.title')} description={t('home.description')}>
   <!-- Compact Studio Hero -->
   <section class="studio-hero">
-    <div class="studio-pill">
-      <span class="studio-dot"></span>
-      <span>{isVi ? 'Ứng dụng & Công cụ số · Không quảng cáo · Không theo dõi' : 'Digital Apps & Tools · No Ads · No Tracking'}</span>
-    </div>
-    <h1 class="studio-title">
-      {isVi
-        ? 'Phần mềm gọn nhẹ, hữu ích cho công việc & học tập hằng ngày'
-        : 'Clean, focused software for everyday work & learning'}
-    </h1>
-    <p class="studio-lead">{t('home.lead')}</p>
+    <h1 class="studio-title">{t('home.lead')}</h1>
+    <p class="studio-sub-line">
+      {isVi ? 'Ứng dụng & Công cụ số · Không quảng cáo · Không theo dõi' : 'Digital Apps & Tools · No Ads · No Tracking'}
+    </p>
   </section>
 
-  <!-- Featured Product Card (Unified Top Row + Full-width Content) -->
+  <!-- Featured Product Card -->
   {featured && (
     <section class="featured-card">
       <div class="featured-main">
@@ -90,7 +84,7 @@ const isVi = lang === 'vi';
     </section>
   )}
 
-  <!-- Secondary Products (Exact Same Unified Top Row + Full-width Content) -->
+  <!-- Secondary Products -->
   {others.length > 0 && (
     <section class="studio-others">
       {others.map((p) => (
