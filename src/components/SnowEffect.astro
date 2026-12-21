@@ -1,0 +1,163 @@
+---
+// Hiệu ứng tuyết rơi mùa Giáng sinh (tự động bật 15/12 – 26/12, có nút bật/tắt gọn ở góc dưới phải)
+---
+
+<canvas id="zizo-snow-canvas" aria-hidden="true"></canvas>
+<button
+  id="zizo-snow-toggle"
+  type="button"
+  class="snow-toggle hidden"
+  title="Bật / tắt hiệu ứng tuyết rơi"
+  aria-label="Bật hoặc tắt hiệu ứng tuyết rơi"
+>
+  ❄️
+</button>
+
+<style>
+  #zizo-snow-canvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 40;
+    display: none;
+  }
+  .snow-toggle {
+    position: fixed;
+    right: 14px;
+    bottom: 14px;
+    z-index: 45;
+    width: 36px;
+    height: 36px;
+    border-radius: 999px;
+    border: 1px solid #bfdbfe;
+    background: rgba(255, 255, 255, 0.9);
+    backdrop-filter: blur(6px);
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12);
+    cursor: pointer;
+    font-size: 16px;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.15s ease, opacity 0.15s ease;
+  }
+  .snow-toggle:hover {
+    transform: scale(1.08);
+  }
+  .snow-toggle.off {
+    opacity: 0.45;
+    filter: grayscale(1);
+  }
+  .snow-toggle.hidden {
+    display: none;
+  }
+</style>
+
+<script is:inline>
+  (function () {
+    var now = new Date();
+    var m = now.getMonth(); // 11 = December
+    var d = now.getDate();
+    var inSeason = m === 11 && d >= 15 && d <= 26;
+    if (!inSeason) return;
+
+    var canvas = document.getElementById('zizo-snow-canvas');
+    var btn = document.getElementById('zizo-snow-toggle');
+    if (!canvas || !btn) return;
+
+    var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var KEY = 'zizolab_snow_enabled';
+    var saved = localStorage.getItem(KEY);
+    var enabled = saved === null ? !reduceMotion : saved === '1';
+
+    btn.classList.remove('hidden');
+
+    var ctx = canvas.getContext('2d');
+    var rafId = null;
+    var flakes = [];
+    var W = 0;
+    var H = 0;
+
+    function resize() {
+      var dpr = Math.min(window.devicePixelRatio || 1, 2);
+      W = window.innerWidth;
+      H = window.innerHeight;
+      canvas.width = Math.floor(W * dpr);
+      canvas.height = Math.floor(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      var count = W < 640 ? 28 : 48;
+      if (flakes.length !== count) {
+        flakes = [];
+        for (var i = 0; i < count; i++) {
+          flakes.push({
+            x: Math.random() * W,
+            y: Math.random() * H,
+            r: 2 + Math.random() * 3.2,
+            vy: 0.55 + Math.random() * 1.05,
+            vx: (Math.random() - 0.5) * 0.45,
+            phase: Math.random() * Math.PI * 2,
+            alpha: 0.55 + Math.random() * 0.35,
+          });
+        }
+      }
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, W, H);
+      for (var i = 0; i < flakes.length; i++) {
+        var f = flakes[i];
+        f.phase += 0.015;
+        f.x += f.vx + Math.sin(f.phase) * 0.35;
+        f.y += f.vy;
+        if (f.y > H + 8) {
+          f.y = -8;
+          f.x = Math.random() * W;
+        }
+        if (f.x > W + 8) f.x = -8;
+        if (f.x < -8) f.x = W + 8;
+
+        // Soft ice-blue halo + bright white core so flakes stay visible on both light & dark blue sections
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.r + 1.1, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(59, 130, 246, ' + (f.alpha * 0.28).toFixed(2) + ')';
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255, 255, 255, ' + f.alpha.toFixed(2) + ')';
+        ctx.fill();
+      }
+      rafId = requestAnimationFrame(draw);
+    }
+
+    function updateState() {
+      if (enabled) {
+        canvas.style.display = 'block';
+        btn.classList.remove('off');
+        resize();
+        if (!rafId) rafId = requestAnimationFrame(draw);
+      } else {
+        canvas.style.display = 'none';
+        btn.classList.add('off');
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = null;
+        }
+      }
+    }
+
+    btn.addEventListener('click', function () {
+      enabled = !enabled;
+      localStorage.setItem(KEY, enabled ? '1' : '0');
+      updateState();
+    });
+
+    window.addEventListener('resize', function () {
+      if (enabled) resize();
+    });
+
+    updateState();
+  })();
+</script>
