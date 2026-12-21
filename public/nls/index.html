@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#1d4ed8" />
+  <title>Ôn thi Năng lực số Hà Nội – ZizoLab</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script src="./supabase.min.js"></script>
+</head>
+<body>
+
+  <!-- LOADING SCREEN -->
+  <div id="loadingScreen" class="loading-screen">
+    <div class="brand-badge" style="width:48px; height:48px; font-size:16px;">NLS</div>
+    <div style="font-weight:700; font-size:15px;">Đang kết nối hệ thống...</div>
+    <div class="muted" style="font-size:12.5px;">Ôn thi Năng lực số Hà Nội · zizolab.com/nls</div>
+  </div>
+
+  <!-- AUTH SCREEN (LOGIN / REGISTER) -->
+  <div id="authScreen" class="lock-screen hidden">
+    <div class="lock-card">
+      <div class="flex-wrap" style="margin-bottom: 10px;">
+        <div class="brand-badge">NLS</div>
+        <div>
+          <div style="font-weight: 800; font-size: 16px;">Ôn thi Năng lực số Hà Nội</div>
+          <div class="muted" style="font-size: 12px;">Đăng ký miễn phí dùng thử · Nâng cấp Full mở đủ 905 câu</div>
+        </div>
+      </div>
+
+      <div id="configWarnBox" class="status-banner err hidden" style="margin-bottom: 12px; font-size: 12px;">
+        Chưa cấu hình <code>config.js</code> (<code>SUPABASE_URL</code> &amp; <code>SUPABASE_ANON_KEY</code>).
+      </div>
+
+      <div class="auth-tabs">
+        <button id="authTabLogin" class="auth-tab active" type="button">Đăng nhập</button>
+        <button id="authTabRegister" class="auth-tab" type="button">Đăng ký dùng thử</button>
+      </div>
+
+      <form id="authForm" class="stack-sm">
+        <div id="regNameGroup" class="stack-sm hidden">
+          <label for="authName" style="font-size: 12px; font-weight: 700;">Họ và tên</label>
+          <input id="authName" class="input" type="text" placeholder="Ví dụ: Nguyễn Văn A" autocomplete="name" />
+        </div>
+        <div class="stack-sm">
+          <label for="authEmail" style="font-size: 12px; font-weight: 700;">Email</label>
+          <input id="authEmail" class="input" type="email" required placeholder="email@domain.com" autocomplete="email" />
+        </div>
+        <div class="stack-sm">
+          <label for="authPass" style="font-size: 12px; font-weight: 700;">Mật khẩu</label>
+          <input id="authPass" class="input" type="password" required minlength="6" placeholder="Ít nhất 6 ký tự" autocomplete="current-password" />
+        </div>
+        <div id="authMsg" class="hidden" style="font-size: 12.5px; font-weight: 600;"></div>
+        <button id="btnAuthSubmit" type="submit" class="btn btn-primary" style="width: 100%; padding: 11px; margin-top: 4px;">Đăng nhập</button>
+      </form>
+
+      <div class="author-box" style="margin-top: 18px;">
+        <div><strong>Tác giả:</strong> Ngô Việt Cường</div>
+        <div><strong>Email:</strong> <a href="mailto:ngovietcuongkos@gmail.com">ngovietcuongkos@gmail.com</a> · <strong>Web:</strong> <a href="https://zizolab.com" target="_blank" rel="noopener">zizolab.com</a></div>
+        <div style="margin-top: 4px;"><a href="./privacy.html" target="_blank" rel="noopener">Chính sách bảo mật</a></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- LOCKED ACCOUNT SCREEN -->
+  <div id="lockedScreen" class="lock-screen hidden">
+    <div class="lock-card stack-sm" style="text-align: center;">
+      <div style="font-size: 36px;">🔒</div>
+      <h2 style="margin: 0; font-size: 18px;">Tài khoản đang tạm khóa</h2>
+      <div class="sub" style="font-size: 13.5px;">
+        Tài khoản <strong id="lockedEmail"></strong> hiện đang bị tạm khóa. Vui lòng liên hệ tác giả qua Zalo hoặc Email để được hỗ trợ.
+      </div>
+      <div id="lockedContactBtns" class="flex-wrap" style="justify-content: center; margin-top: 8px;"></div>
+      <button id="btnLockedLogout" class="btn btn-subtle btn-sm" style="margin-top: 6px;">Đăng xuất</button>
+    </div>
+  </div>
+
+  <!-- MAIN APPLICATION -->
+  <div id="appMain" class="hidden">
+    <header class="app-header">
+      <div class="header-left">
+        <button id="btnOpenDrawer" class="icon-btn" title="Mở menu" aria-label="Mở menu">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <line x1="3" y1="6" x2="21" y2="6"></line>
+            <line x1="3" y1="12" x2="21" y2="12"></line>
+            <line x1="3" y1="18" x2="21" y2="18"></line>
+          </svg>
+        </button>
+        <div class="brand-badge">NLS</div>
+        <div class="header-titles">
+          <div class="header-title">Ôn thi Năng lực số Hà Nội</div>
+          <div id="headerBreadcrumb" class="header-sub">Tổng quan</div>
+        </div>
+      </div>
+      <div class="header-right">
+        <span id="tierHeaderPill" class="saved-pill"></span>
+        <span id="syncPill" class="saved-pill">☁️ Đã đồng bộ</span>
+        <button id="btnThemeToggle" class="icon-btn" title="Đổi giao diện Sáng / Tối" aria-label="Đổi giao diện">🌙</button>
+      </div>
+    </header>
+
+    <!-- Slide-over Drawer Menu -->
+    <div id="drawerOverlay" class="drawer-overlay hidden">
+      <aside class="drawer-panel">
+        <div>
+          <div class="drawer-head">
+            <strong style="font-size: 14px;">Menu chức năng</strong>
+            <button id="btnCloseDrawer" class="icon-btn" style="width: 32px; height: 32px;" title="Đóng menu">✕</button>
+          </div>
+          <nav class="drawer-nav" id="drawerNav">
+            <button class="nav-item active" data-tab="dashboard">🏠 <span>Tổng quan</span></button>
+            <button class="nav-item" data-tab="practice">📘 <span>Luyện thi</span></button>
+            <button class="nav-item" data-tab="exam">⏱️ <span>Thi thử</span></button>
+            <button class="nav-item" data-tab="stats">📊 <span>Thống kê & Sổ lỗi</span></button>
+            <button class="nav-item" data-tab="search">🔍 <span>Tra cứu câu hỏi</span></button>
+            <button id="navAdminBtn" class="nav-item hidden" data-tab="admin">🛡️ <span>Quản trị học viên</span></button>
+          </nav>
+
+          <div class="drawer-box" style="margin-top: 14px;">
+            <div style="font-weight: 700; margin-bottom: 6px;">Đối tượng ôn tập</div>
+            <select id="globalAudience" class="select" style="width: 100%; background: var(--bg-surface);">
+              <option value="all">Tất cả</option>
+              <option value="chung">Đối tượng Chung</option>
+              <option value="lanhdao">Chỉ Lãnh đạo, quản lý</option>
+            </select>
+            <div class="flex-between" style="margin-top: 10px; font-size: 11px;">
+              <span class="muted">Đã tô xanh</span>
+              <strong id="drawerGreenCount" style="color: var(--ok);">0 / 0</strong>
+            </div>
+            <div class="pbar-track" style="margin-top: 5px;">
+              <div id="drawerGreenBar" class="pbar-ok" style="width: 0%;"></div>
+            </div>
+          </div>
+
+          <!-- Account & Plan Info -->
+          <div class="drawer-box" style="margin-top: 10px;">
+            <div class="flex-between">
+              <div id="drawerUserName" style="font-weight: 700; font-size: 13px;"></div>
+              <span id="drawerTierBadge" class="tag"></span>
+            </div>
+            <div id="drawerUserEmail" class="muted" style="font-size: 11.5px; word-break: break-all; margin-top: 2px;"></div>
+            <div id="drawerExpiryText" style="font-size: 11.5px; margin-top: 4px;"></div>
+            <div id="drawerUpgradeWrap" class="hidden" style="margin-top: 8px;">
+              <button class="btn btn-primary btn-sm" style="width:100%;" onclick="window.__NLS_ACT.openUpgradeModal()">⭐ Nâng cấp Full (905 câu)</button>
+            </div>
+            <div class="flex-wrap" style="margin-top: 8px;">
+              <button id="btnLogout" class="btn btn-subtle btn-sm">Đăng xuất</button>
+              <button id="btnDeleteAccount" class="btn btn-outline-err btn-sm">Xóa tài khoản</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="author-box">
+          <div style="font-weight: 700; color: var(--text-main); margin-bottom: 4px;">Giới thiệu</div>
+          <div><strong>Tác giả:</strong> Ngô Việt Cường</div>
+          <div><strong>Email:</strong> <a href="mailto:ngovietcuongkos@gmail.com">ngovietcuongkos@gmail.com</a></div>
+          <div><strong>Web:</strong> <a href="https://zizolab.com" target="_blank" rel="noopener">zizolab.com</a> · <a href="./privacy.html" target="_blank" rel="noopener">Bảo mật</a></div>
+        </div>
+      </aside>
+      <div id="drawerBackdrop" class="drawer-backdrop"></div>
+    </div>
+
+    <main class="main-wrap">
+      <section id="tab-dashboard" class="tab-panel stack-md"></section>
+      <section id="tab-practice" class="tab-panel stack-md hidden"></section>
+      <section id="tab-exam" class="tab-panel stack-md hidden"></section>
+      <section id="tab-stats" class="tab-panel stack-md hidden"></section>
+      <section id="tab-search" class="tab-panel stack-md hidden"></section>
+      <section id="tab-admin" class="tab-panel stack-md hidden"></section>
+    </main>
+
+    <nav class="mobile-bottom-nav" id="mobileNav">
+      <button class="mob-nav-btn active" data-tab="dashboard"><span>🏠</span><span>Trang chủ</span></button>
+      <button class="mob-nav-btn" data-tab="practice"><span>📘</span><span>Luyện</span></button>
+      <button class="mob-nav-btn" data-tab="exam"><span>⏱️</span><span>Thi thử</span></button>
+      <button class="mob-nav-btn" data-tab="stats"><span>📊</span><span>Thống kê</span></button>
+      <button class="mob-nav-btn" data-tab="search"><span>🔍</span><span>Tra cứu</span></button>
+    </nav>
+  </div>
+
+  <!-- UPGRADE TO FULL MODAL -->
+  <div id="upgradeModal" class="drawer-overlay hidden" style="align-items:center; justify-content:center; padding:16px;">
+    <div class="drawer-backdrop" style="position:fixed; inset:0;" onclick="window.__NLS_ACT.closeUpgradeModal()"></div>
+    <div class="lock-card stack-sm" style="position:relative; z-index:2; max-width:460px;">
+      <div class="flex-between">
+        <strong style="font-size:16px;">⭐ Nâng cấp tài khoản Full User</strong>
+        <button class="icon-btn" style="width:32px; height:32px;" onclick="window.__NLS_ACT.closeUpgradeModal()">✕</button>
+      </div>
+      <div class="sub" style="font-size:13px;">
+        Gói <strong>Full User</strong> (theo tháng hoặc theo năm) mở khóa toàn bộ:
+        <ul style="margin:6px 0 0; padding-left:18px; line-height:1.7;">
+          <li>Đầy đủ <strong>905 câu hỏi</strong> (8 nhóm năng lực, 20 chuyên đề, 60 video).</li>
+          <li>Mở khóa toàn bộ chế độ <strong>Thi thử</strong> (Đề cuối khóa 50 câu/45 phút, sau chuyên đề, sau bài học, tự cấu hình).</li>
+          <li>Tra cứu toàn văn 905 câu, đồng bộ tiến độ đám mây PC &amp; Điện thoại.</li>
+        </ul>
+      </div>
+      <div class="device-code-box" style="margin:6px 0;">
+        <div style="min-width:0; overflow:hidden;">
+          <div class="muted" style="font-size:11px; font-weight:600;">EMAIL TÀI KHOẢN CỦA BẠN</div>
+          <div id="upgradeUserEmail" class="mono" style="font-size:13.5px; font-weight:700; word-break:break-all;"></div>
+        </div>
+        <button class="btn btn-subtle btn-sm" onclick="window.__NLS_ACT.copyMyEmail()">📋 Copy</button>
+      </div>
+      <div class="muted" style="font-size:12px;">Gửi Email tài khoản trên qua <strong>Zalo</strong> hoặc <strong>Email</strong> cho tác giả <strong>Ngô Việt Cường</strong> để kích hoạt gói Tháng / Năm:</div>
+      <div id="upgradeContactBtns" class="flex-wrap" style="margin-top:4px;"></div>
+    </div>
+  </div>
+
+  <input id="importFileInput" type="file" accept=".json,application/json" class="hidden" />
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="./config.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

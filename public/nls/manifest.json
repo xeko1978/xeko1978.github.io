@@ -1,0 +1,17 @@
+{
+  "name": "Ôn thi Năng lực số Hà Nội",
+  "short_name": "NLS Hà Nội",
+  "description": "Ứng dụng ôn luyện và thi thử trắc nghiệm Bồi dưỡng Năng lực số thành phố Hà Nội (905 câu hỏi).",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0b1120",
+  "theme_color": "#1d4ed8",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

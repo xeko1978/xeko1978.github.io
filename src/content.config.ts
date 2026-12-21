@@ -24,6 +24,7 @@ const products = defineCollection({
     status: z.enum(['planned', 'in-development', 'beta', 'released']).default('in-development'),
     category: z.enum(['app', 'game', 'tool', 'iot']).default('app'),
     icon: z.string().optional(), // tên icon trong public/images/icons, ví dụ "chvault"
+    appUrl: z.string().optional(), // đường dẫn mở trực tiếp web app (ví dụ "/nls/")
     order: z.number().default(100),
     // true = ẩn khỏi website (không tạo trang sản phẩm, tài liệu, quyền riêng tư) nhưng vẫn giữ file
     hidden: z.boolean().default(false),

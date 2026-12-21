@@ -25,7 +25,7 @@ const products = await getProducts(lang);
     {
       products.map((p) => (
         <li class="card">
-          <a class="card-link" href={url('products', lang, p.slug)}>
+          <a class="card-link" href={p.data.appUrl || url('products', lang, p.slug)}>
             <ProductIcon name={p.data.name} icon={p.data.icon} alt={t('product.iconAlt', { name: p.data.name })} />
             <h3>{p.data.name}</h3>
             <p>{p.data.summary}</p>

@@ -1,0 +1,1291 @@
+(function () {
+  'use strict';
+
+  const CFG = window.NLS_WEB_CONFIG || {};
+  const LETTERS = ['A', 'B', 'C', 'D'];
+  const LOCAL_CACHE_PREFIX = 'nls_web_progress_';
+
+  let sb = null;
+  let currentUser = null;
+  let currentProfile = null;
+  let isFullActive = false;
+  let DATA = null;
+  let state = defaultState();
+  let syncTimer = null;
+
+  let currentTab = 'dashboard';
+  let authMode = 'login';
+
+  let practice = {
+    groupId: 'all', topicId: 'all', videoId: 'all',
+    level: 'all', type: 'all',
+    atttOnly: false, finalOnly: false,
+    shuffleOpts: true, shuffleQuestions: false,
+    gridFilter: 'all',
+    list: [], idx: 0, optOrder: [0, 1, 2, 3],
+    pickedOrigIdx: null, revealed: false
+  };
+
+  let exam = {
+    preset: 'final',
+    cfg: { count: 50, minutes: 45, passPct: 80, groupId: 'all', topicId: '', videoId: '', atttOnly: false, finalOnly: true },
+    active: null,
+    review: null
+  };
+
+  let searchUI = {
+    query: '', groupId: 'all', level: 'all',
+    atttOnly: false, showAllAns: false, revealedIds: {}, limit: 30
+  };
+
+  let adminUI = {
+    users: [], query: '', filter: 'all', loading: false
+  };
+
+  function defaultState() {
+    return {
+      theme: 'light', audience: 'all',
+      cellStatus: {}, stats: {}, bookmarks: {},
+      examHistory: [], studyDays: [],
+      updatedAt: 0
+    };
+  }
+
+  function esc(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function stripAccents(str) {
+    return String(str || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
+  }
+
+  function shuffleArr(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  function checkProfileIsFull(prof) {
+    if (!prof || prof.is_locked) return false;
+    if (prof.role === 'admin') return true;
+    if (prof.tier !== 'full') return false;
+    if (!prof.expires_at) return true;
+    return new Date(prof.expires_at).getTime() > Date.now();
+  }
+
+  function formatDateVN(iso) {
+    if (!iso) return 'Vĩnh viễn';
+    try { return new Date(iso).toLocaleDateString('vi-VN'); } catch (e) { return iso; }
+  }
+
+  function getContactButtonsHtml() {
+    const email = CFG.CONTACT_EMAIL || 'ngovietcuongkos@gmail.com';
+    const zalo = CFG.CONTACT_ZALO || '';
+    const zaloLabel = CFG.CONTACT_ZALO_LABEL || 'Nhắn Zalo';
+    const subj = encodeURIComponent('Đăng ký nâng cấp Full User - Ôn thi Năng lực số Hà Nội');
+    const body = encodeURIComponent(`Chào anh Ngô Việt Cường,\nTôi muốn kích hoạt gói Full User (Tháng/Năm) cho tài khoản: ${currentProfile ? currentProfile.email : ''}`);
+    const zaloBtn = zalo && !zalo.includes('09xxxxxxxx')
+      ? `<a class="btn btn-primary btn-sm" href="${esc(zalo)}" target="_blank" rel="noopener">💬 ${esc(zaloLabel)}</a>`
+      : `<button class="btn btn-primary btn-sm" onclick="window.__NLS_ACT.copyMyEmail()">💬 Liên hệ Zalo (Copy Email)</button>`;
+    return `
+      ${zaloBtn}
+      <a class="btn btn-ok btn-sm" href="mailto:${esc(email)}?subject=${subj}&body=${body}">✉️ Gửi Email (${esc(email)})</a>
+    `;
+  }
+
+  let toastTimer = null;
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.remove('hidden');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+  }
+
+  function setSyncPill(text, ok) {
+    const el = document.getElementById('syncPill');
+    if (!el) return;
+    el.textContent = text;
+    el.style.background = ok ? 'var(--ok-soft)' : 'var(--warn-soft)';
+    el.style.color = ok ? 'var(--ok)' : 'var(--warn)';
+  }
+
+  function saveState() {
+    state.updatedAt = Date.now();
+    if (currentUser) {
+      try { localStorage.setItem(LOCAL_CACHE_PREFIX + currentUser.id, JSON.stringify(state)); } catch (e) {}
+      scheduleCloudSync();
+    }
+    updateDrawerProgress();
+  }
+
+  function scheduleCloudSync() {
+    if (!sb || !currentUser) return;
+    setSyncPill('⏳ Đang đồng bộ...', false);
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(async () => {
+      try {
+        const { error } = await sb.from('user_progress').upsert({
+          user_id: currentUser.id,
+          data: state,
+          updated_at: new Date().toISOString()
+        });
+        if (error) throw error;
+        setSyncPill('☁️ Đã đồng bộ', true);
+      } catch (e) {
+        setSyncPill('⚠️ Lưu cục bộ', false);
+      }
+    }, 1000);
+  }
+
+  function recordStudyDay() {
+    const today = new Date().toISOString().slice(0, 10);
+    if (!state.studyDays.includes(today)) {
+      state.studyDays.push(today);
+      if (state.studyDays.length > 365) state.studyDays.shift();
+    }
+  }
+
+  function getStreak() {
+    if (!state.studyDays.length) return 0;
+    const set = new Set(state.studyDays);
+    let streak = 0;
+    const d = new Date();
+    if (!set.has(d.toISOString().slice(0, 10))) d.setDate(d.getDate() - 1);
+    while (set.has(d.toISOString().slice(0, 10))) { streak++; d.setDate(d.getDate() - 1); }
+    return streak;
+  }
+
+  function getAudienceQuestions() {
+    if (!DATA) return [];
+    if (state.audience === 'chung') return DATA.questions.filter(q => q.audience === 'Chung');
+    if (state.audience === 'lanhdao') return DATA.questions.filter(q => q.audience !== 'Chung');
+    return DATA.questions;
+  }
+
+  function applyTheme(t) {
+    state.theme = t;
+    document.documentElement.setAttribute('data-theme', t);
+    const btn = document.getElementById('btnThemeToggle');
+    if (btn) btn.textContent = t === 'dark' ? '☀️' : '🌙';
+  }
+
+  function updateDrawerProgress() {
+    const pool = getAudienceQuestions();
+    let green = 0;
+    pool.forEach(q => { if (state.cellStatus[q.id] === 'ok') green++; });
+    const pct = pool.length ? Math.round((green / pool.length) * 100) : 0;
+    const cntEl = document.getElementById('drawerGreenCount');
+    const barEl = document.getElementById('drawerGreenBar');
+    if (cntEl) cntEl.textContent = `${green} / ${pool.length}`;
+    if (barEl) barEl.style.width = `${pct}%`;
+  }
+
+  function toggleDrawer(open) {
+    document.getElementById('drawerOverlay').classList.toggle('hidden', !open);
+  }
+
+  function switchTab(tabId) {
+    currentTab = tabId;
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+    const target = document.getElementById('tab-' + tabId);
+    if (target) target.classList.remove('hidden');
+
+    const modeLabel = isFullActive ? 'Full (905 câu)' : `Test (${DATA ? DATA.questions.length : 40} câu mẫu)`;
+    const names = {
+      dashboard: `Tổng quan · ${modeLabel}`,
+      practice: `Luyện thi · ${modeLabel}`,
+      exam: isFullActive ? 'Thi thử · Mặc định 50 câu / 45 phút / 80%' : 'Thi thử (Chỉ dành cho Full User)',
+      stats: 'Thống kê & Sổ lỗi',
+      search: `Tra cứu · ${modeLabel}`,
+      admin: 'Quản trị học viên (Test / Full / Gia hạn)'
+    };
+    document.getElementById('headerBreadcrumb').textContent = names[tabId] || '';
+
+    document.querySelectorAll('#drawerNav .nav-item').forEach(b => b.classList.toggle('active', b.dataset.tab === tabId));
+    document.querySelectorAll('#mobileNav .mob-nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tabId));
+
+    if (tabId === 'dashboard') renderDashboard();
+    else if (tabId === 'practice') { rebuildPracticeList(false); renderPractice(); }
+    else if (tabId === 'exam') renderExam();
+    else if (tabId === 'stats') renderStats();
+    else if (tabId === 'search') renderSearch();
+    else if (tabId === 'admin') loadAndRenderAdmin();
+
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }
+
+  function formatSec(sec) {
+    const s = Math.max(0, sec);
+    return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+  }
+
+  function demoBannerHtml() {
+    if (isFullActive) return '';
+    const expiredNote = (currentProfile && currentProfile.tier === 'full' && currentProfile.expires_at)
+      ? `Gói Full của bạn đã hết hạn ngày <strong>${formatDateVN(currentProfile.expires_at)}</strong>. `
+      : '';
+    return `
+      <div class="status-banner" style="background:var(--warn-soft); border-color:var(--warn-border); color:var(--text-main);">
+        <div style="font-size:13px;">
+          <strong style="color:var(--warn);">🧪 Chế độ Dùng thử (Test User):</strong> ${expiredNote}Bạn đang luyện tập giới hạn <strong>${DATA.questions.length} / 905 câu hỏi</strong> (5 câu/nhóm) và chưa mở chế độ <strong>Thi thử</strong>.
+        </div>
+        <button class="btn btn-primary btn-sm" onclick="window.__NLS_ACT.openUpgradeModal()">⭐ Nâng cấp Full</button>
+      </div>
+    `;
+  }
+
+  // ==================== DASHBOARD ====================
+  function renderDashboard() {
+    const pool = getAudienceQuestions();
+    let green = 0, red = 0, totalRight = 0, totalWrong = 0;
+    pool.forEach(q => {
+      const st = state.cellStatus[q.id];
+      if (st === 'ok') green++;
+      else if (st === 'err') red++;
+      const qs = state.stats[q.id];
+      if (qs) { totalRight += qs.right || 0; totalWrong += qs.wrong || 0; }
+    });
+    const totalAttempts = totalRight + totalWrong;
+    const accPct = totalAttempts ? ((totalRight / totalAttempts) * 100).toFixed(1) : '0.0';
+    const greenPct = pool.length ? ((green / pool.length) * 100).toFixed(1) : '0.0';
+    const streak = getStreak();
+    const lastExam = state.examHistory[0];
+
+    const groupCards = DATA.groups.map(g => {
+      const gqs = pool.filter(q => q.groupId === g.id);
+      if (!gqs.length) return '';
+      let gOk = 0, gErr = 0;
+      gqs.forEach(q => { if (state.cellStatus[q.id] === 'ok') gOk++; else if (state.cellStatus[q.id] === 'err') gErr++; });
+      const okW = (gOk / gqs.length) * 100;
+      const errW = (gErr / gqs.length) * 100;
+      return `
+        <div class="card" style="cursor:pointer; padding:14px;" onclick="window.__NLS_ACT.openGroupPractice(${g.id})">
+          <div style="font-weight:700; font-size:13px; margin-bottom:4px;">Nhóm ${g.id}. ${esc(g.name)}</div>
+          <div class="flex-between" style="font-size:11.5px; margin-bottom:6px;">
+            <span class="muted">${gOk} xanh · ${gErr} đỏ / ${gqs.length}</span>
+            <strong class="mono" style="color:var(--ok);">${Math.round(okW)}%</strong>
+          </div>
+          <div class="pbar-track"><div class="pbar-ok" style="width:${okW.toFixed(1)}%;"></div><div class="pbar-err" style="width:${errW.toFixed(1)}%;"></div></div>
+        </div>
+      `;
+    }).join('');
+
+    document.getElementById('tab-dashboard').innerHTML = `
+      ${demoBannerHtml()}
+      <div class="hero-card">
+        <div style="max-width:640px;">
+          <div style="font-size:12px; opacity:0.9; font-weight:600; text-transform:uppercase; letter-spacing:0.4px;">
+            ${streak > 0 ? `Chuỗi ${streak} ngày ôn tập liên tiếp 🔥` : 'Chào mừng trở lại'} · ${isFullActive ? 'Gói FULL USER' : 'Gói TEST USER'}
+          </div>
+          <h1 style="font-size:20px; margin:6px 0 4px;">Bồi dưỡng Năng lực số Thành phố Hà Nội</h1>
+          <div style="font-size:13px; opacity:0.92;">${isFullActive ? 'Đã mở khóa đầy đủ 905 câu hỏi và chế độ Thi thử cuối khóa (50 câu · 45 phút · Đạt ≥ 80%).' : 'Đang dùng thử 40 câu mẫu (5 câu mỗi nhóm). Nâng cấp Full User để mở đủ 905 câu & Thi thử.'}</div>
+        </div>
+        <div class="flex-wrap">
+          <button class="btn btn-white" onclick="window.__NLS_ACT.goTab('practice')">📘 Luyện thi</button>
+          ${isFullActive
+            ? `<button class="btn btn-glass" onclick="window.__NLS_ACT.goTab('exam')">⏱️ Thi thử ngay</button>`
+            : `<button class="btn btn-glass" onclick="window.__NLS_ACT.openUpgradeModal()">⭐ Nâng cấp Full</button>`
+          }
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="card">
+          <div class="muted" style="font-size:12px;">Đã tô xanh</div>
+          <div style="font-size:22px; font-weight:800; color:var(--ok); margin-top:4px;">${green} <span class="muted" style="font-size:13px; font-weight:500;">/ ${pool.length}</span></div>
+          <div class="muted" style="font-size:12px; margin-top:4px;">${greenPct}% bộ hiện tại</div>
+        </div>
+        <div class="card">
+          <div class="muted" style="font-size:12px;">Đang tô đỏ (cần ôn lại)</div>
+          <div style="font-size:22px; font-weight:800; color:var(--err); margin-top:4px;">${red} câu</div>
+          <div style="margin-top:4px;">
+            ${red > 0 ? `<button class="btn-sm" style="border:none; background:none; padding:0; color:var(--err); text-decoration:underline; font-weight:600;" onclick="window.__NLS_ACT.openRedPractice()">Làm lại cho xanh →</button>` : `<span class="muted" style="font-size:12px;">Chưa có câu sai nào</span>`}
+          </div>
+        </div>
+        <div class="card">
+          <div class="muted" style="font-size:12px;">Tỷ lệ trả lời đúng</div>
+          <div style="font-size:22px; font-weight:800; color:var(--brand-text); margin-top:4px;">${accPct}%</div>
+          <div class="muted" style="font-size:12px; margin-top:4px;">${totalAttempts} lượt trả lời</div>
+        </div>
+        <div class="card">
+          <div class="muted" style="font-size:12px;">Thi thử gần nhất</div>
+          <div style="font-size:22px; font-weight:800; margin-top:4px;">${isFullActive ? (lastExam ? `${lastExam.score}/${lastExam.total}` : '—') : '🔒 Full'}</div>
+          <div style="font-size:12px; margin-top:4px; color:${isFullActive && lastExam ? (lastExam.passed ? 'var(--ok)' : 'var(--err)') : 'var(--text-muted)'};">
+            ${isFullActive ? (lastExam ? `${lastExam.pct}% · ${lastExam.passed ? 'Đạt' : 'Chưa đạt'}` : 'Chưa làm bài thi thử') : 'Mở khóa ở gói Full'}
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="flex-between" style="margin-bottom:12px;">
+          <h2 style="font-size:15px; margin:0;">Tiến độ theo 8 Nhóm năng lực</h2>
+          <span class="muted" style="font-size:12px;">Bấm vào một nhóm để luyện ngay</span>
+        </div>
+        <div class="group-grid">${groupCards}</div>
+      </div>
+    `;
+  }
+
+  // ==================== PRACTICE MODE ====================
+  function rebuildPracticeList(resetIdx) {
+    let list = getAudienceQuestions();
+    if (practice.groupId !== 'all') list = list.filter(q => q.groupId === Number(practice.groupId));
+    if (practice.topicId !== 'all') list = list.filter(q => q.topicId === practice.topicId);
+    if (practice.videoId !== 'all') list = list.filter(q => q.videoId === practice.videoId);
+    if (practice.level !== 'all') list = list.filter(q => q.level === practice.level);
+    if (practice.type !== 'all') list = list.filter(q => q.type === practice.type);
+    if (practice.atttOnly) list = list.filter(q => q.attt);
+    if (practice.finalOnly) list = list.filter(q => q.finalExam);
+    if (practice.shuffleQuestions && resetIdx) list = shuffleArr(list);
+    practice.list = list;
+    if (resetIdx || practice.idx >= list.length) {
+      practice.idx = 0;
+      resetCurrentPracticeQuestion();
+    }
+  }
+
+  function resetCurrentPracticeQuestion() {
+    practice.pickedOrigIdx = null;
+    practice.revealed = false;
+    practice.optOrder = practice.shuffleOpts ? shuffleArr([0, 1, 2, 3]) : [0, 1, 2, 3];
+  }
+
+  function renderPractice() {
+    const container = document.getElementById('tab-practice');
+    const topicsForGroup = practice.groupId === 'all' ? DATA.topics : DATA.topics.filter(t => t.groupId === Number(practice.groupId));
+    const videosForTopic = practice.topicId === 'all'
+      ? (practice.groupId === 'all' ? DATA.videos : DATA.videos.filter(v => v.groupId === Number(practice.groupId)))
+      : DATA.videos.filter(v => v.topicId === practice.topicId);
+
+    const filtersHtml = `
+      ${demoBannerHtml()}
+      <div class="card" style="padding:12px 14px;">
+        <div class="flex-wrap">
+          <select id="pGroup" class="select select-full-mob" onchange="window.__NLS_ACT.setPFilter('groupId', this.value)">
+            <option value="all">Tất cả 8 nhóm (${getAudienceQuestions().length})</option>
+            ${DATA.groups.map(g => `<option value="${g.id}" ${String(practice.groupId) === String(g.id) ? 'selected' : ''}>Nhóm ${g.id}. ${esc(g.name)}</option>`).join('')}
+          </select>
+          <select id="pTopic" class="select select-full-mob" onchange="window.__NLS_ACT.setPFilter('topicId', this.value)">
+            <option value="all">Tất cả chuyên đề</option>
+            ${topicsForGroup.map(t => `<option value="${t.id}" ${practice.topicId === t.id ? 'selected' : ''}>CĐ ${t.id}. ${esc(t.name)}</option>`).join('')}
+          </select>
+          <select id="pVideo" class="select select-full-mob" onchange="window.__NLS_ACT.setPFilter('videoId', this.value)">
+            <option value="all">Tất cả bài học (Video)</option>
+            ${videosForTopic.map(v => `<option value="${v.id}" ${practice.videoId === v.id ? 'selected' : ''}>Video ${v.id}. ${esc(v.name)}</option>`).join('')}
+          </select>
+          <select class="select" onchange="window.__NLS_ACT.setPFilter('level', this.value)">
+            <option value="all" ${practice.level === 'all' ? 'selected' : ''}>Mức: Tất cả</option>
+            ${['M1','M2','M3','M4'].map(m => `<option value="${m}" ${practice.level === m ? 'selected' : ''}>Mức ${m}</option>`).join('')}
+          </select>
+          <select class="select" onchange="window.__NLS_ACT.setPFilter('type', this.value)">
+            <option value="all" ${practice.type === 'all' ? 'selected' : ''}>Loại: Tất cả</option>
+            <option value="Lý thuyết" ${practice.type === 'Lý thuyết' ? 'selected' : ''}>Lý thuyết</option>
+            <option value="Thực hành" ${practice.type === 'Thực hành' ? 'selected' : ''}>Thực hành</option>
+          </select>
+          <label class="check-chip"><input type="checkbox" ${practice.shuffleOpts ? 'checked' : ''} onchange="window.__NLS_ACT.setPFilter('shuffleOpts', this.checked)" /> Đảo phương án</label>
+          <label class="check-chip"><input type="checkbox" ${practice.atttOnly ? 'checked' : ''} onchange="window.__NLS_ACT.setPFilter('atttOnly', this.checked)" /> Chỉ ATTT</label>
+          <label class="check-chip"><input type="checkbox" ${practice.finalOnly ? 'checked' : ''} onchange="window.__NLS_ACT.setPFilter('finalOnly', this.checked)" /> Đề cuối khóa</label>
+        </div>
+      </div>
+    `;
+
+    if (!practice.list.length) {
+      container.innerHTML = filtersHtml + `<div class="card" style="text-align:center; padding:36px 20px;"><div style="font-size:16px; font-weight:700;">Không có câu hỏi nào phù hợp bộ lọc</div><button class="btn btn-primary" style="margin-top:12px;" onclick="window.__NLS_ACT.resetPFilters()">Đặt lại bộ lọc</button></div>`;
+      return;
+    }
+
+    const q = practice.list[practice.idx];
+    const isBm = !!state.bookmarks[q.id];
+    const picked = practice.pickedOrigIdx;
+    const hasAnswered = picked !== null;
+    const isRight = hasAnswered && picked === q.answer;
+
+    let cntGreen = 0, cntRed = 0, cntWhite = 0, cntBm = 0;
+    practice.list.forEach(item => {
+      const st = state.cellStatus[item.id];
+      if (st === 'ok') cntGreen++; else if (st === 'err') cntRed++; else cntWhite++;
+      if (state.bookmarks[item.id]) cntBm++;
+    });
+
+    const optionsHtml = practice.optOrder.map((origIdx, dispIdx) => {
+      let cls = 'option-card';
+      if (hasAnswered) {
+        if (origIdx === picked) cls += isRight ? ' is-correct' : ' is-wrong';
+        if (practice.revealed && origIdx === q.answer) cls += ' is-correct';
+      }
+      return `<button class="${cls}" onclick="window.__NLS_ACT.pickPractice(${origIdx})"><span class="option-letter">${LETTERS[dispIdx]}</span><span>${esc(q.options[origIdx])}</span></button>`;
+    }).join('');
+
+    const correctDispIdx = practice.optOrder.indexOf(q.answer);
+    const statusHtml = hasAnswered ? `
+      <div class="status-banner ${isRight ? 'ok' : 'err'}">
+        <div style="font-weight:700;">${isRight ? '✓ Chính xác! Ô câu hỏi đã chuyển màu xanh.' : '✕ Chưa đúng! Bạn có thể chọn lại hoặc bấm "Xem đáp án".'}</div>
+        <button class="btn btn-primary btn-sm" onclick="window.__NLS_ACT.toggleRevealPractice()">${practice.revealed ? 'Ẩn đáp án' : '👁 Xem đáp án & giải thích'}</button>
+      </div>
+    ` : '';
+
+    const explainHtml = (hasAnswered && practice.revealed) ? `
+      <div class="explain-box">
+        <div style="font-weight:700; color:var(--brand-text); margin-bottom:4px;">💡 Đáp án đúng & Giải thích</div>
+        <div style="font-weight:700; color:var(--ok); margin-bottom:6px;">Đáp án đúng: ${LETTERS[correctDispIdx]}. ${esc(q.options[q.answer])}</div>
+        <div>${esc(q.explanation)}</div>
+      </div>
+    ` : '';
+
+    const gridCells = practice.list.map((item, i) => {
+      const st = state.cellStatus[item.id];
+      const bm = !!state.bookmarks[item.id];
+      if (practice.gridFilter === 'err' && st !== 'err') return '';
+      if (practice.gridFilter === 'todo' && st) return '';
+      if (practice.gridFilter === 'bm' && !bm) return '';
+      const cls = ['q-cell', st || '', i === practice.idx ? 'current' : ''].join(' ');
+      return `<button class="${cls}" onclick="window.__NLS_ACT.jumpPractice(${i})" title="Câu ${i + 1} (${item.id})">${i + 1}${bm ? '<span class="bm-dot">★</span>' : ''}</button>`;
+    }).join('');
+
+    container.innerHTML = `
+      ${filtersHtml}
+      <div class="two-col">
+        <div class="card card-lg stack-md">
+          <div class="flex-between">
+            <div class="flex-wrap">
+              <span class="tag tag-brand">Câu ${practice.idx + 1} · ${esc(q.id)}</span>
+              <span class="tag">${esc(q.cdr)}</span>
+              <span class="tag">${esc(q.level)} · ${esc(q.type)}</span>
+              ${q.attt ? '<span class="tag tag-warn">ATTT</span>' : ''}
+              ${q.finalExam ? '<span class="tag tag-ok">Đề cuối khóa</span>' : ''}
+              ${q.audience !== 'Chung' ? '<span class="tag tag-err">Lãnh đạo, QL</span>' : ''}
+            </div>
+            <button class="btn btn-subtle btn-sm" onclick="window.__NLS_ACT.toggleBookmark('${q.id}')" style="${isBm ? 'color:var(--warn);' : ''}">${isBm ? '★ Đã đánh dấu' : '☆ Đánh dấu'}</button>
+          </div>
+
+          <div style="font-size:15.5px; font-weight:700; line-height:1.55;">${esc(q.question)}</div>
+          <div class="option-list">${optionsHtml}</div>
+          ${statusHtml}
+          ${explainHtml}
+
+          <div class="flex-between" style="padding-top:12px; border-top:1px solid var(--border-main);">
+            <button class="btn btn-subtle btn-sm" onclick="window.__NLS_ACT.jumpPractice(${practice.idx - 1})">← Câu trước</button>
+            <span class="muted" style="font-size:12.5px; font-weight:600;">Câu ${practice.idx + 1} / ${practice.list.length}</span>
+            <button class="btn btn-primary btn-sm" onclick="window.__NLS_ACT.jumpPractice(${practice.idx + 1})">Câu tiếp →</button>
+          </div>
+        </div>
+
+        <div class="card stack-sm">
+          <div class="flex-between">
+            <strong style="font-size:13.5px;">Sơ đồ câu hỏi (${practice.list.length})</strong>
+            <button class="btn btn-outline-err btn-sm" onclick="window.__NLS_ACT.clearPracticeGridColors()">🗑 Xóa tô màu</button>
+          </div>
+          <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px; text-align:center; font-size:11px;">
+            <div style="background:var(--ok-soft); color:var(--ok); border-radius:9px; padding:6px 4px;"><div style="font-size:15px; font-weight:800;">${cntGreen}</div><div>Đúng (Xanh)</div></div>
+            <div style="background:var(--err-soft); color:var(--err); border-radius:9px; padding:6px 4px;"><div style="font-size:15px; font-weight:800;">${cntRed}</div><div>Sai (Đỏ)</div></div>
+            <div style="background:var(--bg-subtle); color:var(--text-sub); border-radius:9px; padding:6px 4px;"><div style="font-size:15px; font-weight:800;">${cntWhite}</div><div>Chưa làm</div></div>
+          </div>
+          <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:4px;">
+            ${[['all','Tất cả'],['err',`Đỏ (${cntRed})`],['todo',`Trắng (${cntWhite})`],['bm',`★ (${cntBm})`]].map(([k, lbl]) => `
+              <button class="btn btn-sm ${practice.gridFilter === k ? 'btn-primary' : 'btn-subtle'}" style="padding:5px 4px; font-size:11px;" onclick="window.__NLS_ACT.setGridFilter('${k}')">${lbl}</button>
+            `).join('')}
+          </div>
+          <div class="q-grid-map">${gridCells || '<div class="muted" style="grid-column:1/-1; text-align:center; padding:18px 8px; font-size:12px;">Không có câu nào trong mục lọc này 🎉</div>'}</div>
+        </div>
+      </div>
+    `;
+  }
+
+  // ==================== MOCK EXAM MODE (LOCKED FOR TEST USER) ====================
+  function renderExam() {
+    const container = document.getElementById('tab-exam');
+    if (!isFullActive) {
+      container.innerHTML = `
+        <div class="card card-lg stack-md" style="max-width:640px; margin:12px auto; text-align:center;">
+          <div style="font-size:40px;">🔒</div>
+          <h2 style="margin:0; font-size:19px;">Chế độ Thi thử chỉ dành cho tài khoản Full User</h2>
+          <div class="sub" style="font-size:14px; line-height:1.6;">
+            Tài khoản của bạn hiện đang ở chế độ <strong>Dùng thử (Test User)</strong>.<br/>
+            Nâng cấp lên <strong>Full User</strong> (theo Tháng hoặc theo Năm) để mở khóa đủ <strong>905 câu hỏi</strong> và đầy đủ 4 chế độ Thi thử (Đề cuối khóa 50 câu / 45 phút / Đạt ≥ 80%, ôn sau chuyên đề, sau video, tự cấu hình).
+          </div>
+          <div class="flex-wrap" style="justify-content:center; margin-top:4px;">
+            ${getContactButtonsHtml()}
+          </div>
+          <div class="muted" style="font-size:12px;">Email tài khoản của bạn: <strong class="mono">${esc(currentProfile ? currentProfile.email : '')}</strong></div>
+        </div>
+      `;
+      return;
+    }
+    if (exam.active) return renderExamRunner(container);
+    if (exam.review) return renderExamReview(container);
+    renderExamSetup(container);
+  }
+
+  function renderExamSetup(container) {
+    const p = exam.preset, c = exam.cfg;
+    let extraControls = '';
+    if (p === 'topic') {
+      extraControls = `<div class="stack-sm"><label style="font-size:12.5px; font-weight:700;">Chọn chuyên đề (20 câu · 20 phút · Đạt ≥ 80%)</label><select class="select" style="width:100%;" onchange="window.__NLS_ACT.setExamCfg('topicId', this.value)">${DATA.topics.map(t => `<option value="${t.id}" ${c.topicId === t.id ? 'selected' : ''}>Chuyên đề ${t.id}. ${esc(t.name)}</option>`).join('')}</select></div>`;
+    } else if (p === 'video') {
+      extraControls = `<div class="stack-sm"><label style="font-size:12.5px; font-weight:700;">Chọn bài học / Video (10 câu · 10 phút · Đạt ≥ 80%)</label><select class="select" style="width:100%;" onchange="window.__NLS_ACT.setExamCfg('videoId', this.value)">${DATA.videos.map(v => `<option value="${v.id}" ${c.videoId === v.id ? 'selected' : ''}>Video ${v.id}. ${esc(v.name)}</option>`).join('')}</select></div>`;
+    } else {
+      extraControls = `
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:12px;">
+          <div class="stack-sm"><label style="font-size:12px; font-weight:700;">Số câu hỏi</label><input type="number" min="5" max="150" class="input" value="${c.count}" onchange="window.__NLS_ACT.setExamCfg('count', Number(this.value))" /></div>
+          <div class="stack-sm"><label style="font-size:12px; font-weight:700;">Thời gian (phút)</label><input type="number" min="5" max="180" class="input" value="${c.minutes}" onchange="window.__NLS_ACT.setExamCfg('minutes', Number(this.value))" /></div>
+          <div class="stack-sm"><label style="font-size:12px; font-weight:700;">Ngưỡng đạt (%)</label><input type="number" min="50" max="100" class="input" value="${c.passPct}" onchange="window.__NLS_ACT.setExamCfg('passPct', Number(this.value))" /></div>
+          ${p === 'custom' ? `<div class="stack-sm"><label style="font-size:12px; font-weight:700;">Phạm vi nhóm</label><select class="select" onchange="window.__NLS_ACT.setExamCfg('groupId', this.value)"><option value="all" ${c.groupId === 'all' ? 'selected' : ''}>Tất cả 8 nhóm</option>${DATA.groups.map(g => `<option value="${g.id}" ${String(c.groupId) === String(g.id) ? 'selected' : ''}>Nhóm ${g.id}</option>`).join('')}</select></div>` : ''}
+        </div>
+        <div class="flex-wrap" style="margin-top:8px;">
+          <label class="check-chip"><input type="checkbox" ${c.finalOnly ? 'checked' : ''} onchange="window.__NLS_ACT.setExamCfg('finalOnly', this.checked)" /> Chỉ lấy câu Đề cuối khóa</label>
+          <label class="check-chip"><input type="checkbox" ${c.atttOnly ? 'checked' : ''} onchange="window.__NLS_ACT.setExamCfg('atttOnly', this.checked)" /> Chỉ câu ATTT</label>
+        </div>
+      `;
+    }
+
+    container.innerHTML = `
+      <div class="preset-grid">
+        <button class="preset-card ${p === 'final' ? 'active' : ''}" onclick="window.__NLS_ACT.selectExamPreset('final')"><div style="font-weight:700; font-size:13.5px;">🏆 Thi thử cuối khóa</div><div class="muted" style="font-size:12px; margin-top:4px;">50 câu · 45 phút · Đạt ≥ 80%</div></button>
+        <button class="preset-card ${p === 'topic' ? 'active' : ''}" onclick="window.__NLS_ACT.selectExamPreset('topic')"><div style="font-weight:700; font-size:13.5px;">📑 Sau chuyên đề</div><div class="muted" style="font-size:12px; margin-top:4px;">20 câu · 20 phút · 1 chuyên đề</div></button>
+        <button class="preset-card ${p === 'video' ? 'active' : ''}" onclick="window.__NLS_ACT.selectExamPreset('video')"><div style="font-weight:700; font-size:13.5px;">🎬 Sau bài học (Video)</div><div class="muted" style="font-size:12px; margin-top:4px;">10 câu · 10 phút · 1 video</div></button>
+        <button class="preset-card ${p === 'custom' ? 'active' : ''}" onclick="window.__NLS_ACT.selectExamPreset('custom')"><div style="font-weight:700; font-size:13.5px;">⚙️ Tự cấu hình đề</div><div class="muted" style="font-size:12px; margin-top:4px;">Tuỳ chỉnh số câu, nhóm, phút</div></button>
+      </div>
+      <div class="card card-lg stack-md">
+        <div class="flex-between">
+          <div><h2 style="font-size:16px; margin:0;">Cấu hình bài thi thử</h2><div class="muted" style="font-size:12.5px; margin-top:3px;">Tự động đảo câu hỏi và đảo 4 phương án A/B/C/D.</div></div>
+          <span class="tag tag-brand">Đối tượng: ${state.audience === 'chung' ? 'Chung' : (state.audience === 'lanhdao' ? 'Lãnh đạo, QL' : 'Tất cả')}</span>
+        </div>
+        ${extraControls}
+        <div class="flex-between" style="padding-top:10px; border-top:1px solid var(--border-main);">
+          <span class="muted" style="font-size:12px;">Chọn đúng: +1 điểm · Sai/bỏ trống: 0 điểm.</span>
+          <button class="btn btn-primary" onclick="window.__NLS_ACT.startExam()">🚀 Bắt đầu làm bài</button>
+        </div>
+      </div>
+    `;
+  }
+
+  function startExam() {
+    if (!isFullActive) return;
+    let pool = getAudienceQuestions();
+    let modeName = '', count = exam.cfg.count, minutes = exam.cfg.minutes, passPct = exam.cfg.passPct;
+    if (exam.preset === 'final') {
+      modeName = `Thi thử cuối khóa (${count} câu)`;
+      if (exam.cfg.finalOnly) pool = pool.filter(q => q.finalExam);
+      if (exam.cfg.atttOnly) pool = pool.filter(q => q.attt);
+    } else if (exam.preset === 'topic') {
+      modeName = `Ôn chuyên đề ${exam.cfg.topicId}`;
+      pool = DATA.questions.filter(q => q.topicId === exam.cfg.topicId);
+      count = Math.min(20, pool.length); minutes = 20; passPct = 80;
+    } else if (exam.preset === 'video') {
+      modeName = `Ôn bài học Video ${exam.cfg.videoId}`;
+      pool = DATA.questions.filter(q => q.videoId === exam.cfg.videoId);
+      count = Math.min(10, pool.length); minutes = 10; passPct = 80;
+    } else {
+      modeName = `Đề tự chọn (${count} câu)`;
+      if (exam.cfg.groupId !== 'all') pool = pool.filter(q => q.groupId === Number(exam.cfg.groupId));
+      if (exam.cfg.finalOnly) pool = pool.filter(q => q.finalExam);
+      if (exam.cfg.atttOnly) pool = pool.filter(q => q.attt);
+    }
+    if (!pool.length) { showToast('Không đủ câu hỏi phù hợp!'); return; }
+
+    let chosenQs = [];
+    if (exam.preset === 'final' && pool.length > count) {
+      const byGroup = {};
+      pool.forEach(q => { (byGroup[q.groupId] = byGroup[q.groupId] || []).push(q); });
+      const gids = Object.keys(byGroup);
+      gids.forEach(g => { byGroup[g] = shuffleArr(byGroup[g]); });
+      let rem = count, cursor = 0;
+      while (rem > 0) {
+        let pickedAny = false;
+        for (const g of gids) {
+          if (rem <= 0) break;
+          if (byGroup[g][cursor]) { chosenQs.push(byGroup[g][cursor]); rem--; pickedAny = true; }
+        }
+        if (!pickedAny) break;
+        cursor++;
+      }
+      chosenQs = shuffleArr(chosenQs);
+    } else {
+      chosenQs = shuffleArr(pool).slice(0, Math.min(count, pool.length));
+    }
+
+    exam.active = {
+      modeName,
+      items: chosenQs.map(q => ({ q, optOrder: shuffleArr([0, 1, 2, 3]) })),
+      answers: {}, flags: {}, idx: 0,
+      remainingSec: minutes * 60, totalSec: minutes * 60, passPct,
+      timerId: null
+    };
+    exam.active.timerId = setInterval(() => {
+      if (!exam.active) return;
+      exam.active.remainingSec--;
+      const tEl = document.getElementById('examTimerDisplay');
+      if (tEl) tEl.textContent = '⏱ ' + formatSec(exam.active.remainingSec);
+      if (exam.active.remainingSec <= 0) submitExam(true);
+    }, 1000);
+    renderExam();
+  }
+
+  function renderExamRunner(container) {
+    const ex = exam.active, item = ex.items[ex.idx], q = item.q;
+    const chosen = ex.answers[ex.idx], answeredCount = Object.keys(ex.answers).length, isFlagged = !!ex.flags[ex.idx];
+    const optsHtml = item.optOrder.map((origIdx, dispIdx) => `<button class="option-card${chosen === origIdx ? ' is-selected' : ''}" onclick="window.__NLS_ACT.pickExamOpt(${origIdx})"><span class="option-letter">${LETTERS[dispIdx]}</span><span>${esc(q.options[origIdx])}</span></button>`).join('');
+    const paletteHtml = ex.items.map((_, i) => `<button class="${['q-cell', ex.flags[i] ? 'flagged' : (ex.answers[i] !== undefined ? 'answered' : ''), i === ex.idx ? 'current' : ''].join(' ')}" onclick="window.__NLS_ACT.jumpExam(${i})">${i + 1}</button>`).join('');
+
+    container.innerHTML = `
+      <div class="two-col">
+        <div class="card card-lg stack-md">
+          <div class="flex-between" style="border-bottom:1px solid var(--border-main); padding-bottom:12px;">
+            <div style="font-size:13px; font-weight:700;">Câu ${ex.idx + 1} / ${ex.items.length} · ${esc(ex.modeName)}</div>
+            <div class="flex-wrap">
+              <span id="examTimerDisplay" class="tag ${ex.remainingSec < 300 ? 'tag-err' : 'tag-brand'} mono" style="font-size:13px; padding:4px 10px;">⏱ ${formatSec(ex.remainingSec)}</span>
+              <button class="btn btn-sm ${isFlagged ? 'btn-primary' : 'btn-subtle'}" style="${isFlagged ? 'background:var(--warn);' : ''}" onclick="window.__NLS_ACT.toggleExamFlag()">⚑ ${isFlagged ? 'Đã gắn cờ' : 'Xem lại'}</button>
+            </div>
+          </div>
+          <div style="font-size:15.5px; font-weight:700; line-height:1.55;">${esc(q.question)}</div>
+          <div class="option-list">${optsHtml}</div>
+          <div class="flex-between" style="padding-top:12px; border-top:1px solid var(--border-main);">
+            <button class="btn btn-subtle btn-sm" onclick="window.__NLS_ACT.jumpExam(${ex.idx - 1})">← Câu trước</button>
+            <span class="muted" style="font-size:12.5px;">Đã chọn: ${answeredCount}/${ex.items.length}</span>
+            <button class="btn btn-primary btn-sm" onclick="window.__NLS_ACT.jumpExam(${ex.idx + 1})">Câu tiếp →</button>
+          </div>
+        </div>
+        <div class="card stack-sm">
+          <div class="flex-between"><strong style="font-size:13.5px;">Bảng câu hỏi (${answeredCount}/${ex.items.length})</strong><button class="btn btn-outline-err btn-sm" onclick="window.__NLS_ACT.cancelExam()">Hủy bài</button></div>
+          <div class="q-grid-map">${paletteHtml}</div>
+          <button class="btn btn-ok" style="width:100%; margin-top:6px;" onclick="window.__NLS_ACT.submitExam(false)">✓ Nộp bài & Chấm điểm</button>
+        </div>
+      </div>
+    `;
+  }
+
+  function submitExam(auto) {
+    const ex = exam.active; if (!ex) return;
+    const unanswered = ex.items.length - Object.keys(ex.answers).length;
+    if (!auto && unanswered > 0 && !confirm(`Bạn còn ${unanswered} câu chưa trả lời. Xác nhận nộp bài?`)) return;
+    clearInterval(ex.timerId);
+    const usedSec = ex.totalSec - Math.max(0, ex.remainingSec);
+
+    let score = 0;
+    const reviewItems = ex.items.map((it, i) => {
+      const chosen = ex.answers[i] !== undefined ? ex.answers[i] : null;
+      const isRight = chosen === it.q.answer;
+      if (isRight) score++;
+      const qid = it.q.id, qs = state.stats[qid] || { right: 0, wrong: 0 };
+      if (isRight) { qs.right++; state.cellStatus[qid] = 'ok'; }
+      else { qs.wrong++; state.cellStatus[qid] = 'err'; }
+      qs.lastAt = new Date().toISOString();
+      state.stats[qid] = qs;
+      return { qid, chosen, correct: it.q.answer, optOrder: it.optOrder };
+    });
+
+    const pct = Math.round((score / ex.items.length) * 100);
+    const record = {
+      id: 'EX-' + Date.now(), date: new Date().toLocaleString('vi-VN'),
+      modeName: ex.modeName, score, total: ex.items.length,
+      pct, passed: pct >= ex.passPct, passPct: ex.passPct,
+      durationSec: usedSec, items: reviewItems
+    };
+    recordStudyDay();
+    state.examHistory.unshift(record);
+    if (state.examHistory.length > 50) state.examHistory.pop();
+    saveState();
+    exam.active = null;
+    exam.review = { record, filter: 'all' };
+    renderExam();
+  }
+
+  function renderExamReview(container) {
+    const rec = exam.review.record, flt = exam.review.filter;
+    const qMap = {}; DATA.questions.forEach(q => { qMap[q.id] = q; });
+    const grpStats = {};
+    rec.items.forEach(it => {
+      const q = qMap[it.qid]; if (!q) return;
+      const g = grpStats[q.groupId] || { ok: 0, total: 0 };
+      g.total++; if (it.chosen === it.correct) g.ok++;
+      grpStats[q.groupId] = g;
+    });
+    const breakdownRows = Object.keys(grpStats).sort((a,b) => Number(a) - Number(b)).map(gid => {
+      const g = DATA.groups.find(x => x.id === Number(gid)), s = grpStats[gid], p = Math.round((s.ok/s.total)*100);
+      return `<tr><td>Nhóm ${gid}. ${esc(g ? g.name : '')}</td><td class="mono">${s.ok}/${s.total}</td><td style="font-weight:700; color:${p >= rec.passPct ? 'var(--ok)' : 'var(--err)'};">${p}%</td></tr>`;
+    }).join('');
+    const itemsHtml = rec.items.map((it, idx) => {
+      const q = qMap[it.qid]; if (!q) return '';
+      const isRight = it.chosen === it.correct;
+      if (flt === 'wrong' && isRight) return '';
+      const order = it.optOrder || [0,1,2,3];
+      return `
+        <div class="card stack-sm" style="border-left:4px solid ${isRight ? 'var(--ok)' : 'var(--err)'};">
+          <div class="flex-wrap"><span class="tag tag-brand">Câu ${idx + 1} · ${esc(q.id)}</span><span class="tag ${isRight ? 'tag-ok' : 'tag-err'}">${isRight ? '✓ Đúng' : (it.chosen === null ? '○ Bỏ trống' : '✕ Sai')}</span></div>
+          <div style="font-weight:700; font-size:14.5px;">${esc(q.question)}</div>
+          <div class="stack-sm">
+            ${order.map((origIdx, dispIdx) => {
+              let bg = 'var(--bg-subtle)', bd = 'var(--border-main)';
+              if (origIdx === it.correct) { bg = 'var(--ok-soft)'; bd = 'var(--ok-border)'; }
+              else if (origIdx === it.chosen && !isRight) { bg = 'var(--err-soft)'; bd = 'var(--err-border)'; }
+              return `<div style="padding:8px 12px; border-radius:10px; border:1px solid ${bd}; background:${bg}; font-size:13px;"><strong>${LETTERS[dispIdx]}.</strong> ${esc(q.options[origIdx])} ${origIdx === it.correct ? '<strong style="color:var(--ok);">(Đáp án đúng)</strong>' : ''} ${origIdx === it.chosen && !isRight ? '<strong style="color:var(--err);">(Bạn chọn)</strong>' : ''}</div>`;
+            }).join('')}
+          </div>
+          <div style="font-size:13px; color:var(--text-sub); background:var(--brand-soft); padding:10px 12px; border-radius:10px;"><strong>Giải thích:</strong> ${esc(q.explanation)}</div>
+        </div>
+      `;
+    }).join('');
+    container.innerHTML = `
+      <div class="card card-lg stack-md" style="border-top:5px solid ${rec.passed ? 'var(--ok)' : 'var(--err)'};">
+        <div class="flex-between">
+          <div><span class="tag ${rec.passed ? 'tag-ok' : 'tag-err'}">${rec.passed ? '🏆 ĐẠT YÊU CẦU' : '✕ CHƯA ĐẠT'}</span><h2 style="margin:8px 0 4px; font-size:20px;">${esc(rec.modeName)}</h2><div class="muted" style="font-size:12.5px;">${esc(rec.date)} · Thời gian: ${formatSec(rec.durationSec)}</div></div>
+          <div style="text-align:right;"><div style="font-size:28px; font-weight:800; color:${rec.passed ? 'var(--ok)' : 'var(--err)'};">${rec.score} / ${rec.total}</div><div style="font-size:14px; font-weight:700;">${rec.pct}% (Đạt ≥ ${rec.passPct}%)</div></div>
+        </div>
+        <div class="table-wrap"><table class="data-table"><thead><tr><th>Nhóm năng lực</th><th>Đúng/Tổng</th><th>Tỷ lệ</th></tr></thead><tbody>${breakdownRows}</tbody></table></div>
+        <div class="flex-between">
+          <div class="flex-wrap">
+            <button class="btn btn-sm ${flt === 'all' ? 'btn-primary' : 'btn-subtle'}" onclick="window.__NLS_ACT.setReviewFilter('all')">Tất cả (${rec.total})</button>
+            <button class="btn btn-sm ${flt === 'wrong' ? 'btn-err' : 'btn-subtle'}" onclick="window.__NLS_ACT.setReviewFilter('wrong')">Chỉ câu sai (${rec.total - rec.score})</button>
+          </div>
+          <button class="btn btn-primary btn-sm" onclick="window.__NLS_ACT.closeExamReview()">Làm đề thi mới</button>
+        </div>
+      </div>
+      <div class="stack-sm">${itemsHtml || '<div class="card" style="text-align:center;">🎉 Không có câu nào sai!</div>'}</div>
+    `;
+  }
+
+  // ==================== STATS & BACKUP ====================
+  function renderStats() {
+    const pool = getAudienceQuestions();
+    let red = 0, bmCount = 0;
+    pool.forEach(q => { if (state.cellStatus[q.id] === 'err') red++; if (state.bookmarks[q.id]) bmCount++; });
+    const levelRows = ['M1','M2','M3','M4'].map(m => {
+      const mqs = pool.filter(q => q.level === m); if (!mqs.length) return '';
+      const ok = mqs.filter(q => state.cellStatus[q.id] === 'ok').length;
+      const err = mqs.filter(q => state.cellStatus[q.id] === 'err').length;
+      return `<tr><td><strong>Mức ${m}</strong></td><td class="mono">${ok}</td><td class="mono" style="color:var(--err);">${err}</td><td class="mono">${mqs.length}</td><td><strong>${Math.round((ok/mqs.length)*100)}%</strong></td></tr>`;
+    }).join('');
+    const histRows = state.examHistory.map((h, i) => `
+      <tr>
+        <td style="white-space:nowrap;">${esc(h.date)}</td>
+        <td><strong>${esc(h.modeName)}</strong></td>
+        <td class="mono"><strong>${h.score}/${h.total}</strong> (${h.pct}%)</td>
+        <td><span class="tag ${h.passed ? 'tag-ok' : 'tag-err'}">${h.passed ? 'Đạt' : 'Chưa đạt'}</span></td>
+        <td style="text-align:right;"><button class="btn btn-subtle btn-sm" onclick="window.__NLS_ACT.openHistReview(${i})">Xem lại</button></td>
+      </tr>
+    `).join('');
+
+    document.getElementById('tab-stats').innerHTML = `
+      ${demoBannerHtml()}
+      <div class="half-grid">
+        <div class="card stack-sm">
+          <div class="flex-between"><h3 style="margin:0; font-size:15px;">Sổ câu hay sai & Đánh dấu</h3><span class="tag tag-err">${red} câu đỏ</span></div>
+          <div class="flex-wrap" style="margin-top:4px;">
+            <button class="btn btn-err btn-sm" onclick="window.__NLS_ACT.openRedPractice()">Luyện ${red} câu đỏ</button>
+            <button class="btn btn-subtle btn-sm" onclick="window.__NLS_ACT.openBmPractice()">★ Xem ${bmCount} câu đánh dấu</button>
+          </div>
+        </div>
+        <div class="card stack-sm">
+          <h3 style="margin:0; font-size:15px;">Đồng bộ đám mây & Sao lưu JSON</h3>
+          <div class="sub" style="font-size:12.5px;">Tiến độ tự động đồng bộ qua tài khoản Supabase. Khi nâng cấp Full, toàn bộ tiến độ Test vẫn được giữ nguyên!</div>
+          <div class="flex-wrap">
+            <button class="btn btn-primary btn-sm" onclick="window.__NLS_ACT.exportBackup()">⬇ Xuất sao lưu</button>
+            <button class="btn btn-subtle btn-sm" onclick="document.getElementById('importFileInput').click()">⬆ Nhập sao lưu</button>
+            <button class="btn btn-outline-err btn-sm" onclick="window.__NLS_ACT.resetAllProgress()">Xóa tiến độ</button>
+          </div>
+        </div>
+      </div>
+      <div class="card stack-sm">
+        <h3 style="margin:0; font-size:15px;">Phân tích theo Mức năng lực</h3>
+        <div class="table-wrap"><table class="data-table"><thead><tr><th>Phân loại</th><th>Đúng (Xanh)</th><th>Sai (Đỏ)</th><th>Tổng</th><th>Hoàn thành</th></tr></thead><tbody>${levelRows}</tbody></table></div>
+      </div>
+      <div class="card stack-sm">
+        <h3 style="margin:0; font-size:15px;">Lịch sử bài thi thử (${state.examHistory.length} lượt)</h3>
+        ${state.examHistory.length ? `<div class="table-wrap"><table class="data-table"><thead><tr><th>Thời gian</th><th>Chế độ</th><th>Điểm</th><th>Kết quả</th><th style="text-align:right;">Chi tiết</th></tr></thead><tbody>${histRows}</tbody></table></div>` : `<div class="muted" style="font-size:13px;">Chưa có bài thi thử nào.</div>`}
+      </div>
+    `;
+  }
+
+  // ==================== SEARCH BANK ====================
+  function renderSearch() {
+    const qNorm = stripAccents(searchUI.query.trim());
+    let list = getAudienceQuestions();
+    if (searchUI.groupId !== 'all') list = list.filter(q => q.groupId === Number(searchUI.groupId));
+    if (searchUI.level !== 'all') list = list.filter(q => q.level === searchUI.level);
+    if (searchUI.atttOnly) list = list.filter(q => q.attt);
+    if (qNorm) list = list.filter(q => stripAccents(q.id + ' ' + q.cdr + ' ' + q.question + ' ' + q.options.join(' ') + ' ' + q.explanation).includes(qNorm));
+    const shown = list.slice(0, searchUI.limit);
+
+    const cardsHtml = shown.map(q => {
+      const showAns = searchUI.showAllAns || !!searchUI.revealedIds[q.id];
+      return `
+        <div class="card stack-sm">
+          <div class="flex-between">
+            <div class="flex-wrap"><span class="tag tag-brand">${esc(q.id)}</span><span class="tag">Nhóm ${q.groupId} · Video ${esc(q.videoId)}</span><span class="tag">${esc(q.level)}</span>${q.attt ? '<span class="tag tag-warn">ATTT</span>' : ''}</div>
+            ${!searchUI.showAllAns ? `<button class="btn btn-subtle btn-sm" onclick="window.__NLS_ACT.toggleSearchCard('${q.id}')">${showAns ? 'Ẩn đáp án' : '👁 Xem đáp án'}</button>` : ''}
+          </div>
+          <div style="font-weight:700; font-size:14.5px;">${esc(q.question)}</div>
+          <div class="stack-sm" style="font-size:13px; gap:4px;">
+            ${q.options.map((o, i) => `<div style="padding:5px 9px; border-radius:8px; ${showAns && i === q.answer ? 'background:var(--ok-soft); color:var(--ok); font-weight:700;' : 'color:var(--text-sub);'}"><strong>${LETTERS[i]}.</strong> ${esc(o)}</div>`).join('')}
+          </div>
+          ${showAns ? `<div style="font-size:13px; background:var(--brand-soft); padding:10px 12px; border-radius:10px;"><strong>Giải thích:</strong> ${esc(q.explanation)}</div>` : ''}
+        </div>
+      `;
+    }).join('');
+
+    document.getElementById('tab-search').innerHTML = `
+      ${demoBannerHtml()}
+      <div class="card" style="padding:12px 14px;">
+        <div class="flex-wrap">
+          <input id="searchInput" type="text" class="input" style="flex:1; min-width:200px;" placeholder="Tìm từ khóa, mã câu (vd: 1.1-01, số hóa, iHanoi, OTP)..." value="${esc(searchUI.query)}" oninput="window.__NLS_ACT.setSearchQuery(this.value)" />
+          <select class="select" onchange="window.__NLS_ACT.setSearchFilter('groupId', this.value)"><option value="all">Tất cả 8 nhóm</option>${DATA.groups.map(g => `<option value="${g.id}" ${String(searchUI.groupId) === String(g.id) ? 'selected' : ''}>Nhóm ${g.id}</option>`).join('')}</select>
+          <select class="select" onchange="window.__NLS_ACT.setSearchFilter('level', this.value)"><option value="all">Tất cả mức</option>${['M1','M2','M3','M4'].map(m => `<option value="${m}" ${searchUI.level === m ? 'selected' : ''}>${m}</option>`).join('')}</select>
+          <label class="check-chip"><input type="checkbox" ${searchUI.atttOnly ? 'checked' : ''} onchange="window.__NLS_ACT.setSearchFilter('atttOnly', this.checked)" /> ATTT</label>
+          <label class="check-chip"><input type="checkbox" ${searchUI.showAllAns ? 'checked' : ''} onchange="window.__NLS_ACT.setSearchFilter('showAllAns', this.checked)" /> Hiện sẵn đáp án</label>
+        </div>
+        <div class="muted" style="font-size:12px; margin-top:8px;">Tìm thấy <strong>${list.length}</strong> câu hỏi (đang hiển thị ${shown.length}).</div>
+      </div>
+      <div class="stack-sm">${cardsHtml || '<div class="card" style="text-align:center;">Không tìm thấy câu hỏi phù hợp.</div>'}</div>
+      ${list.length > shown.length ? `<div style="text-align:center;"><button class="btn btn-subtle" onclick="window.__NLS_ACT.loadMoreSearch()">Xem thêm (${list.length - shown.length} câu còn lại)</button></div>` : ''}
+    `;
+    const inp = document.getElementById('searchInput');
+    if (inp && document.activeElement !== inp && searchUI._focusSearch) {
+      inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); searchUI._focusSearch = false;
+    }
+  }
+
+  // ==================== ADMIN PANEL (TEST / FULL / EXPIRY / LOCK) ====================
+  async function loadAndRenderAdmin() {
+    if (!currentProfile || currentProfile.role !== 'admin') return;
+    adminUI.loading = true;
+    renderAdmin();
+    const { data, error } = await sb.from('profiles').select('*').order('created_at', { ascending: false });
+    adminUI.loading = false;
+    if (error) { showToast('Lỗi tải danh sách: ' + error.message); return; }
+    adminUI.users = data || [];
+    renderAdmin();
+  }
+
+  function renderAdmin() {
+    const el = document.getElementById('tab-admin');
+    if (!currentProfile || currentProfile.role !== 'admin') { el.innerHTML = ''; return; }
+
+    const total = adminUI.users.length;
+    const fullCount = adminUI.users.filter(u => checkProfileIsFull(u)).length;
+    const expiredCount = adminUI.users.filter(u => u.tier === 'full' && u.expires_at && new Date(u.expires_at).getTime() <= Date.now()).length;
+    const lockedCount = adminUI.users.filter(u => u.is_locked).length;
+
+    const q = stripAccents(adminUI.query.trim());
+    const filtered = adminUI.users.filter(u => {
+      const activeFull = checkProfileIsFull(u);
+      const isExp = u.tier === 'full' && u.expires_at && new Date(u.expires_at).getTime() <= Date.now();
+      if (adminUI.filter === 'full' && !activeFull) return false;
+      if (adminUI.filter === 'test' && (activeFull || u.is_locked)) return false;
+      if (adminUI.filter === 'expired' && !isExp) return false;
+      if (adminUI.filter === 'locked' && !u.is_locked) return false;
+      if (q && !stripAccents((u.email || '') + ' ' + (u.full_name || '') + ' ' + (u.note || '')).includes(q)) return false;
+      return true;
+    });
+
+    const rows = filtered.map(u => {
+      const activeFull = checkProfileIsFull(u);
+      const isExp = u.tier === 'full' && u.expires_at && new Date(u.expires_at).getTime() <= Date.now();
+      let badge = '<span class="tag">Test</span>';
+      if (u.is_locked) badge = '<span class="tag tag-err">Bị khóa</span>';
+      else if (u.role === 'admin') badge = '<span class="tag tag-brand">Admin</span>';
+      else if (activeFull) badge = '<span class="tag tag-ok">Full User</span>';
+      else if (isExp) badge = '<span class="tag tag-warn">Hết hạn Full</span>';
+
+      const expStr = u.role === 'admin' ? 'Vĩnh viễn' : (u.tier === 'full' ? formatDateVN(u.expires_at) : '—');
+      const actions = u.role === 'admin' ? '<span class="muted" style="font-size:12px;">Chủ hệ thống</span>' : `
+        <div class="flex-wrap" style="justify-content:flex-end; gap:4px;">
+          <button class="btn btn-ok btn-sm" style="padding:4px 7px; font-size:11px;" onclick="window.__NLS_ACT.grantFull('${u.id}', 30)">+1 Tháng</button>
+          <button class="btn btn-ok btn-sm" style="padding:4px 7px; font-size:11px;" onclick="window.__NLS_ACT.grantFull('${u.id}', 90)">+3 Tháng</button>
+          <button class="btn btn-primary btn-sm" style="padding:4px 7px; font-size:11px;" onclick="window.__NLS_ACT.grantFull('${u.id}', 365)">+1 Năm</button>
+          <button class="btn btn-subtle btn-sm" style="padding:4px 7px; font-size:11px;" onclick="window.__NLS_ACT.grantFull('${u.id}', 0)">Vĩnh viễn</button>
+          ${u.tier === 'full' ? `<button class="btn btn-subtle btn-sm" style="padding:4px 7px; font-size:11px;" onclick="window.__NLS_ACT.setTierTest('${u.id}')">Về Test</button>` : ''}
+          <button class="btn btn-outline-err btn-sm" style="padding:4px 7px; font-size:11px;" onclick="window.__NLS_ACT.toggleLock('${u.id}', ${!u.is_locked})">${u.is_locked ? '🔓 Mở' : '🔒 Khóa'}</button>
+        </div>
+      `;
+
+      return `
+        <tr>
+          <td>
+            <strong>${esc(u.full_name || '(Chưa nhập tên)')}</strong>
+            <div class="muted" style="font-size:11.5px;">${esc(u.email)}</div>
+          </td>
+          <td>${badge}</td>
+          <td class="mono" style="font-size:12px; white-space:nowrap;">${expStr}</td>
+          <td style="text-align:right;">${actions}</td>
+        </tr>
+      `;
+    }).join('');
+
+    el.innerHTML = `
+      <div class="kpi-grid">
+        <div class="card"><div class="muted" style="font-size:12px;">Tổng tài khoản</div><div style="font-size:22px; font-weight:800;">${total}</div></div>
+        <div class="card"><div class="muted" style="font-size:12px;">Full còn hạn</div><div style="font-size:22px; font-weight:800; color:var(--ok);">${fullCount}</div></div>
+        <div class="card"><div class="muted" style="font-size:12px;">Full hết hạn</div><div style="font-size:22px; font-weight:800; color:var(--warn);">${expiredCount}</div></div>
+        <div class="card"><div class="muted" style="font-size:12px;">Đang khóa</div><div style="font-size:22px; font-weight:800; color:var(--err);">${lockedCount}</div></div>
+      </div>
+
+      <div class="card stack-sm">
+        <div class="flex-between">
+          <div class="flex-wrap" style="flex:1;">
+            <input type="text" class="input" style="flex:1; min-width:180px;" placeholder="Tìm theo email hoặc họ tên..." value="${esc(adminUI.query)}" oninput="window.__NLS_ACT.setAdminQuery(this.value)" />
+            <select class="select" onchange="window.__NLS_ACT.setAdminFilter(this.value)">
+              <option value="all" ${adminUI.filter === 'all' ? 'selected' : ''}>Tất cả (${total})</option>
+              <option value="test" ${adminUI.filter === 'test' ? 'selected' : ''}>Test User</option>
+              <option value="full" ${adminUI.filter === 'full' ? 'selected' : ''}>Full còn hạn (${fullCount})</option>
+              <option value="expired" ${adminUI.filter === 'expired' ? 'selected' : ''}>Hết hạn (${expiredCount})</option>
+              <option value="locked" ${adminUI.filter === 'locked' ? 'selected' : ''}>Bị khóa (${lockedCount})</option>
+            </select>
+          </div>
+          <button class="btn btn-subtle btn-sm" onclick="window.__NLS_ACT.refreshAdmin()">🔄 Tải lại</button>
+        </div>
+
+        ${adminUI.loading ? '<div class="muted" style="padding:16px; text-align:center;">Đang tải danh sách...</div>' : `
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Học viên</th><th>Gói</th><th>Hạn dùng</th><th style="text-align:right;">Cấp gói / Thao tác</th></tr></thead>
+              <tbody>${rows || '<tr><td colspan="4" class="muted" style="text-align:center;">Không có tài khoản nào.</td></tr>'}</tbody>
+            </table>
+          </div>
+        `}
+      </div>
+    `;
+  }
+
+  // ==================== ACTIONS ====================
+  window.__NLS_ACT = {
+    goTab: switchTab,
+    openUpgradeModal() {
+      document.getElementById('upgradeUserEmail').textContent = currentProfile ? currentProfile.email : '';
+      document.getElementById('upgradeContactBtns').innerHTML = getContactButtonsHtml();
+      document.getElementById('upgradeModal').classList.remove('hidden');
+      toggleDrawer(false);
+    },
+    closeUpgradeModal() {
+      document.getElementById('upgradeModal').classList.add('hidden');
+    },
+    copyMyEmail() {
+      const email = currentProfile ? currentProfile.email : '';
+      if (!email) return;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(email).then(() => showToast('Đã sao chép: ' + email)).catch(() => showToast(email));
+      } else {
+        showToast(email);
+      }
+    },
+    openGroupPractice(gid) { practice.groupId = String(gid); practice.topicId = 'all'; practice.videoId = 'all'; practice.gridFilter = 'all'; rebuildPracticeList(true); switchTab('practice'); },
+    openRedPractice() { practice.groupId = 'all'; practice.topicId = 'all'; practice.videoId = 'all'; practice.level = 'all'; practice.type = 'all'; practice.atttOnly = false; practice.finalOnly = false; practice.gridFilter = 'err'; rebuildPracticeList(true); const i = practice.list.findIndex(q => state.cellStatus[q.id] === 'err'); if (i >= 0) { practice.idx = i; resetCurrentPracticeQuestion(); } switchTab('practice'); },
+    openBmPractice() { practice.groupId = 'all'; practice.topicId = 'all'; practice.videoId = 'all'; practice.gridFilter = 'bm'; rebuildPracticeList(true); const i = practice.list.findIndex(q => !!state.bookmarks[q.id]); if (i >= 0) { practice.idx = i; resetCurrentPracticeQuestion(); } switchTab('practice'); },
+    setPFilter(k, v) { practice[k] = v; if (k === 'groupId') { practice.topicId = 'all'; practice.videoId = 'all'; } if (k === 'topicId') practice.videoId = 'all'; rebuildPracticeList(true); renderPractice(); },
+    resetPFilters() { practice.groupId = 'all'; practice.topicId = 'all'; practice.videoId = 'all'; practice.level = 'all'; practice.type = 'all'; practice.atttOnly = false; practice.finalOnly = false; practice.gridFilter = 'all'; rebuildPracticeList(true); renderPractice(); },
+    pickPractice(origIdx) {
+      const q = practice.list[practice.idx]; if (!q) return;
+      practice.pickedOrigIdx = origIdx;
+      const isRight = origIdx === q.answer;
+      state.cellStatus[q.id] = isRight ? 'ok' : 'err';
+      const qs = state.stats[q.id] || { right: 0, wrong: 0 };
+      if (isRight) qs.right++; else qs.wrong++;
+      qs.lastAt = new Date().toISOString();
+      state.stats[q.id] = qs;
+      recordStudyDay(); saveState(); renderPractice();
+    },
+    toggleRevealPractice() { practice.revealed = !practice.revealed; renderPractice(); },
+    jumpPractice(i) { if (!practice.list.length) return; if (i < 0) i = practice.list.length - 1; if (i >= practice.list.length) i = 0; practice.idx = i; resetCurrentPracticeQuestion(); renderPractice(); },
+    setGridFilter(f) { practice.gridFilter = f; renderPractice(); },
+    clearPracticeGridColors() {
+      if (!confirm(`Xóa trắng màu (Xanh/Đỏ) cho toàn bộ ${practice.list.length} câu đang lọc để ôn lại?`)) return;
+      practice.list.forEach(q => { delete state.cellStatus[q.id]; });
+      resetCurrentPracticeQuestion(); saveState(); renderPractice(); showToast('Đã xóa trắng tô màu!');
+    },
+    toggleBookmark(qid) { if (state.bookmarks[qid]) delete state.bookmarks[qid]; else state.bookmarks[qid] = true; saveState(); renderPractice(); },
+    selectExamPreset(p) { exam.preset = p; if (p === 'final') { exam.cfg.count = 50; exam.cfg.minutes = 45; exam.cfg.passPct = 80; exam.cfg.finalOnly = true; exam.cfg.atttOnly = false; } else if (p === 'custom') exam.cfg.finalOnly = false; renderExam(); },
+    setExamCfg(k, v) { exam.cfg[k] = v; },
+    startExam,
+    pickExamOpt(origIdx) { if (!exam.active) return; exam.active.answers[exam.active.idx] = origIdx; renderExam(); },
+    jumpExam(i) { if (!exam.active) return; const l = exam.active.items.length; if (i < 0) i = l - 1; if (i >= l) i = 0; exam.active.idx = i; renderExam(); },
+    toggleExamFlag() { if (!exam.active) return; const i = exam.active.idx; if (exam.active.flags[i]) delete exam.active.flags[i]; else exam.active.flags[i] = true; renderExam(); },
+    cancelExam() { if (!confirm('Hủy bài thi thử đang làm?')) return; clearInterval(exam.active.timerId); exam.active = null; renderExam(); },
+    submitExam,
+    setReviewFilter(f) { if (exam.review) { exam.review.filter = f; renderExam(); } },
+    closeExamReview() { exam.review = null; renderExam(); },
+    openHistReview(i) { const rec = state.examHistory[i]; if (!rec) return; exam.review = { record: rec, filter: 'all' }; switchTab('exam'); },
+    exportBackup() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob), a = document.createElement('a');
+      a.href = url; a.download = `nls-hanoi-backup-${new Date().toISOString().slice(0,10)}.json`;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+      showToast('Đã xuất tệp sao lưu!');
+    },
+    resetAllProgress() {
+      if (!confirm('Xóa toàn bộ tiến độ học tập trên tài khoản này?')) return;
+      const keepTheme = state.theme; state = defaultState(); state.theme = keepTheme;
+      saveState(); renderStats(); showToast('Đã đặt lại toàn bộ tiến độ.');
+    },
+    setSearchQuery(v) { searchUI.query = v; searchUI.limit = 30; searchUI._focusSearch = true; renderSearch(); },
+    setSearchFilter(k, v) { searchUI[k] = v; searchUI.limit = 30; renderSearch(); },
+    toggleSearchCard(qid) { searchUI.revealedIds[qid] = !searchUI.revealedIds[qid]; renderSearch(); },
+    loadMoreSearch() { searchUI.limit += 30; renderSearch(); },
+
+    // Admin actions
+    refreshAdmin: loadAndRenderAdmin,
+    setAdminQuery(v) { adminUI.query = v; renderAdmin(); },
+    setAdminFilter(v) { adminUI.filter = v; renderAdmin(); },
+    async grantFull(uid, days) {
+      const u = adminUI.users.find(x => x.id === uid);
+      let newExp = null;
+      if (days > 0) {
+        const baseTime = (u && u.tier === 'full' && u.expires_at && new Date(u.expires_at).getTime() > Date.now())
+          ? new Date(u.expires_at).getTime()
+          : Date.now();
+        newExp = new Date(baseTime + days * 86400000).toISOString();
+      }
+      const { error } = await sb.from('profiles').update({ tier: 'full', expires_at: newExp, is_locked: false }).eq('id', uid);
+      if (error) { showToast('Lỗi: ' + error.message); return; }
+      showToast(days > 0 ? `Đã cấp Full (+${days} ngày) đến ${formatDateVN(newExp)}` : 'Đã cấp Full Vĩnh viễn!');
+      loadAndRenderAdmin();
+    },
+    async setTierTest(uid) {
+      const { error } = await sb.from('profiles').update({ tier: 'test', expires_at: null }).eq('id', uid);
+      if (error) { showToast('Lỗi: ' + error.message); return; }
+      showToast('Đã chuyển tài khoản về Test User.');
+      loadAndRenderAdmin();
+    },
+    async toggleLock(uid, locked) {
+      const { error } = await sb.from('profiles').update({ is_locked: locked }).eq('id', uid);
+      if (error) { showToast('Lỗi: ' + error.message); return; }
+      showToast(locked ? 'Đã khóa tài khoản!' : 'Đã mở khóa tài khoản!');
+      loadAndRenderAdmin();
+    }
+  };
+
+  // ==================== AUTH & BOOTSTRAP ====================
+  function showOnly(screenId) {
+    ['loadingScreen', 'authScreen', 'lockedScreen', 'appMain'].forEach(id => {
+      document.getElementById(id).classList.toggle('hidden', id !== screenId);
+    });
+  }
+
+  let appEventsBound = false;
+  function bindAppEventsOnce() {
+    if (appEventsBound) return;
+    appEventsBound = true;
+
+    document.getElementById('btnOpenDrawer').addEventListener('click', () => toggleDrawer(true));
+    document.getElementById('btnCloseDrawer').addEventListener('click', () => toggleDrawer(false));
+    document.getElementById('drawerBackdrop').addEventListener('click', () => toggleDrawer(false));
+    document.getElementById('btnThemeToggle').addEventListener('click', () => {
+      applyTheme(state.theme === 'dark' ? 'light' : 'dark');
+      saveState();
+    });
+    document.getElementById('globalAudience').addEventListener('change', (e) => {
+      state.audience = e.target.value;
+      saveState();
+      rebuildPracticeList(true);
+      switchTab(currentTab);
+    });
+    document.querySelectorAll('#drawerNav .nav-item').forEach(btn => {
+      btn.addEventListener('click', () => { switchTab(btn.dataset.tab); toggleDrawer(false); });
+    });
+    document.querySelectorAll('#mobileNav .mob-nav-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+    document.getElementById('btnLogout').addEventListener('click', async () => {
+      await sb.auth.signOut();
+      location.reload();
+    });
+    document.getElementById('btnDeleteAccount').addEventListener('click', async () => {
+      if (!confirm('XÓA VĨNH VIỄN tài khoản và toàn bộ tiến độ học tập của bạn?')) return;
+      const { error } = await sb.rpc('delete_my_account');
+      if (error) { showToast('Lỗi xóa tài khoản: ' + error.message); return; }
+      await sb.auth.signOut();
+      alert('Tài khoản và toàn bộ dữ liệu của bạn đã được xóa.');
+      location.reload();
+    });
+    document.getElementById('importFileInput').addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0]; if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const imported = JSON.parse(String(reader.result));
+          if (!imported || typeof imported !== 'object') throw new Error();
+          state = Object.assign(defaultState(), imported);
+          applyTheme(state.theme || 'light');
+          saveState();
+          switchTab(currentTab);
+          showToast('Đã nhập sao lưu & đồng bộ đám mây!');
+        } catch (err) { showToast('Tệp sao lưu không hợp lệ!'); }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+    document.addEventListener('keydown', (e) => {
+      if (currentTab !== 'practice' || !DATA) return;
+      const tag = (e.target && e.target.tagName) || '';
+      if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+      if (!practice.list.length) return;
+      const key = e.key.toLowerCase();
+      if (['1','2','3','4'].includes(key)) window.__NLS_ACT.pickPractice(practice.optOrder[Number(key) - 1]);
+      else if (['a','b','c','d'].includes(key)) window.__NLS_ACT.pickPractice(practice.optOrder['abcd'.indexOf(key)]);
+      else if (key === 'arrowright') window.__NLS_ACT.jumpPractice(practice.idx + 1);
+      else if (key === 'arrowleft') window.__NLS_ACT.jumpPractice(practice.idx - 1);
+      else if (key === 'e' && practice.pickedOrigIdx !== null) window.__NLS_ACT.toggleRevealPractice();
+    });
+  }
+
+  async function enterSession(session) {
+    currentUser = session.user;
+    showOnly('loadingScreen');
+
+    const { data: prof, error: pErr } = await sb.from('profiles').select('*').eq('id', currentUser.id).single();
+    if (pErr || !prof) {
+      showToast('Không tải được hồ sơ tài khoản.');
+      showOnly('authScreen');
+      return;
+    }
+    currentProfile = prof;
+
+    if (prof.is_locked) {
+      document.getElementById('lockedEmail').textContent = prof.email;
+      document.getElementById('lockedContactBtns').innerHTML = getContactButtonsHtml();
+      showOnly('lockedScreen');
+      return;
+    }
+
+    isFullActive = checkProfileIsFull(prof);
+    const bankId = isFullActive ? (CFG.BANK_FULL_ID || 'nls-hanoi-2026-full') : (CFG.BANK_DEMO_ID || 'nls-hanoi-2026-demo');
+
+    const { data: bankRow, error: bErr } = await sb.from('question_banks').select('payload').eq('id', bankId).single();
+    if (bErr || !bankRow || !bankRow.payload) {
+      alert(`Chưa nạp ngân hàng câu hỏi (${bankId}) lên Supabase. Vui lòng chạy scripts/upload_to_supabase.py.`);
+      showOnly('authScreen');
+      return;
+    }
+    DATA = bankRow.payload;
+    exam.cfg.topicId = DATA.topics[0] ? DATA.topics[0].id : '';
+    exam.cfg.videoId = DATA.videos[0] ? DATA.videos[0].id : '';
+
+    let localSt = null;
+    try { localSt = JSON.parse(localStorage.getItem(LOCAL_CACHE_PREFIX + currentUser.id) || 'null'); } catch (e) {}
+    const { data: progRow } = await sb.from('user_progress').select('data').eq('user_id', currentUser.id).maybeSingle();
+    const cloudSt = progRow && progRow.data ? progRow.data : null;
+
+    if (cloudSt && localSt) {
+      state = Object.assign(defaultState(), (cloudSt.updatedAt || 0) >= (localSt.updatedAt || 0) ? cloudSt : localSt);
+    } else {
+      state = Object.assign(defaultState(), cloudSt || localSt || {});
+    }
+
+    bindAppEventsOnce();
+    document.getElementById('drawerUserName').textContent = prof.full_name || 'Học viên';
+    document.getElementById('drawerUserEmail').textContent = prof.email;
+    document.getElementById('navAdminBtn').classList.toggle('hidden', prof.role !== 'admin');
+
+    const tierPill = document.getElementById('tierHeaderPill');
+    const drawerBadge = document.getElementById('drawerTierBadge');
+    const expEl = document.getElementById('drawerExpiryText');
+    const upgWrap = document.getElementById('drawerUpgradeWrap');
+
+    if (prof.role === 'admin') {
+      tierPill.textContent = '🛡️ Admin';
+      drawerBadge.className = 'tag tag-brand'; drawerBadge.textContent = 'Admin';
+      expEl.textContent = 'Toàn quyền quản trị';
+      upgWrap.classList.add('hidden');
+    } else if (isFullActive) {
+      tierPill.textContent = '⭐ Full';
+      drawerBadge.className = 'tag tag-ok'; drawerBadge.textContent = 'Full User';
+      expEl.style.color = 'var(--ok)';
+      expEl.textContent = 'Hạn dùng: ' + formatDateVN(prof.expires_at);
+      upgWrap.classList.add('hidden');
+    } else {
+      tierPill.textContent = '🧪 Test';
+      tierPill.style.background = 'var(--warn-soft)'; tierPill.style.color = 'var(--warn)';
+      drawerBadge.className = 'tag tag-warn'; drawerBadge.textContent = 'Test User';
+      expEl.style.color = 'var(--warn)';
+      expEl.textContent = prof.tier === 'full' && prof.expires_at ? ('Hết hạn: ' + formatDateVN(prof.expires_at)) : 'Giới hạn 40 câu · Khóa Thi thử';
+      upgWrap.classList.remove('hidden');
+    }
+
+    document.getElementById('globalAudience').value = state.audience || 'all';
+    applyTheme(state.theme || 'light');
+    updateDrawerProgress();
+    showOnly('appMain');
+    switchTab('dashboard');
+  }
+
+  function setupAuthUI() {
+    const tabL = document.getElementById('authTabLogin');
+    const tabR = document.getElementById('authTabRegister');
+    const nameG = document.getElementById('regNameGroup');
+    const btn = document.getElementById('btnAuthSubmit');
+    const msg = document.getElementById('authMsg');
+
+    const setMode = (m) => {
+      authMode = m;
+      tabL.classList.toggle('active', m === 'login');
+      tabR.classList.toggle('active', m === 'register');
+      nameG.classList.toggle('hidden', m === 'login');
+      btn.textContent = m === 'login' ? 'Đăng nhập' : 'Đăng ký dùng thử (Miễn phí)';
+      msg.classList.add('hidden');
+    };
+    tabL.addEventListener('click', () => setMode('login'));
+    tabR.addEventListener('click', () => setMode('register'));
+
+    document.getElementById('authForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!sb) { showToast('Chưa cấu hình Supabase trong config.js'); return; }
+      const email = document.getElementById('authEmail').value.trim();
+      const password = document.getElementById('authPass').value;
+      const fullName = document.getElementById('authName').value.trim();
+      btn.disabled = true;
+      msg.classList.add('hidden');
+      try {
+        if (authMode === 'login') {
+          const { data, error } = await sb.auth.signInWithPassword({ email, password });
+          if (error) throw error;
+          await enterSession(data.session);
+        } else {
+          const { data, error } = await sb.auth.signUp({ email, password, options: { data: { full_name: fullName } } });
+          if (error) throw error;
+          if (data.session) await enterSession(data.session);
+          else {
+            msg.style.color = 'var(--ok)';
+            msg.textContent = 'Đăng ký thành công! Vui lòng kiểm tra email xác nhận hoặc đăng nhập ngay.';
+            msg.classList.remove('hidden');
+          }
+        }
+      } catch (err) {
+        msg.style.color = 'var(--err)';
+        msg.textContent = err.message || 'Đăng nhập thất bại.';
+        msg.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById('btnLockedLogout').addEventListener('click', async () => {
+      await sb.auth.signOut();
+      location.reload();
+    });
+  }
+
+  async function init() {
+    if ('serviceWorker' in navigator && location.protocol === 'https:') {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+    setupAuthUI();
+
+    const configured = CFG.SUPABASE_URL && !CFG.SUPABASE_URL.includes('YOUR-PROJECT-REF') && CFG.SUPABASE_ANON_KEY && !CFG.SUPABASE_ANON_KEY.includes('YOUR-SUPABASE');
+    if (!configured || !window.supabase) {
+      document.getElementById('configWarnBox').classList.remove('hidden');
+      showOnly('authScreen');
+      return;
+    }
+
+    sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+    const { data } = await sb.auth.getSession();
+    if (data && data.session) await enterSession(data.session);
+    else showOnly('authScreen');
+  }
+
+  init();
+})();

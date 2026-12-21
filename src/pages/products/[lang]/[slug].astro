@@ -41,6 +41,7 @@ const hasPrivacy = await hasPage('privacy', lang, slug);
       <Content />
     </div>
     <ul class="link-row">
+      {p.appUrl && <li><a class="button" href={p.appUrl}>{lang === 'vi' ? 'Mở ứng dụng →' : 'Open Web App →'}</a></li>}
       {hasDocs && <li><a class="button" href={url('docs', lang, slug)}>{t('product.docs')}</a></li>}
       <li><a class="button" href={url('support', lang)}>{t('product.support')}</a></li>
       {hasPrivacy && <li><a class="button" href={url('privacy', lang, slug)}>{t('product.privacy')}</a></li>}
