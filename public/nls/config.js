@@ -1,4 +1,4 @@
-﻿// =====================================================================
+// =====================================================================
 // CẤU HÌNH SUPABASE & LIÊN HỆ NÂNG CẤP FULL (zizolab.com/nls/)
 // Điền SUPABASE_URL và SUPABASE_ANON_KEY từ Supabase -> Project Settings -> API
 // =====================================================================
@@ -9,7 +9,7 @@ window.NLS_WEB_CONFIG = {
   BANK_FULL_ID: 'nls-hanoi-2026-full',
 
   // Thông tin liên hệ nâng cấp tài khoản Full User
-  AUTHOR_NAME: 'Ngô Việt Cường',
+  AUTHOR_NAME: 'ZizoLab',
   CONTACT_EMAIL: 'zizolabsp@gmail.com',
   CONTACT_ZALO: 'https://zalo.me/0869277695',   // <-- Thay bằng link Zalo hoặc SĐT Zalo của bạn
   CONTACT_ZALO_LABEL: 'Nhắn Zalo kích hoạt Full',

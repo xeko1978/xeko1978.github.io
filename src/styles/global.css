@@ -348,3 +348,214 @@ h3 { font-size: 1.12rem; font-weight: 700; }
   .brand { font-size: 1.22rem; }
   .hero { padding: 1.35rem 1.25rem; border-radius: 16px; }
 }
+
+/* ===== Studio Minimalist Homepage (Template A) ===== */
+.studio-hero {
+  text-align: center;
+  padding: 2.25rem 1.25rem 2rem;
+  margin-bottom: 1.5rem;
+  border-radius: 24px;
+  background: radial-gradient(circle at 50% 0%, #eff6ff 0%, #f8fafc 74%);
+}
+.studio-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.3rem 0.85rem;
+  border-radius: 999px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1d4ed8;
+  font-size: 0.78rem;
+  font-weight: 700;
+  margin-bottom: 1rem;
+}
+.studio-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #2563eb;
+  flex-shrink: 0;
+}
+.studio-title {
+  font-size: clamp(1.75rem, 4.2vw, 2.55rem);
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+  max-width: 22ch;
+  margin: 0 auto 0.75rem;
+  color: #0f172a;
+}
+.studio-lead {
+  color: var(--muted);
+  font-size: 1.02rem;
+  max-width: 54ch;
+  margin: 0 auto;
+}
+
+.featured-card {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  padding: 1.75rem;
+  border-radius: 24px;
+  border: 1px solid #bfdbfe;
+  background: linear-gradient(135deg, #ffffff 0%, #eff6ff 100%);
+  box-shadow: var(--shadow-sm);
+  margin-bottom: 1.5rem;
+}
+@media (min-width: 820px) {
+  .featured-card {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: 2.1rem 2.25rem;
+  }
+}
+.featured-main {
+  flex: 1;
+  min-width: 0;
+  max-width: 60ch;
+}
+.featured-head {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  margin-bottom: 0.85rem;
+}
+.featured-badge {
+  display: inline-block;
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 0.16rem 0.65rem;
+  border-radius: 999px;
+  background: #dcfce7;
+  color: #15803d;
+}
+.featured-name {
+  margin: 0.25rem 0 0;
+  font-size: clamp(1.3rem, 2.5vw, 1.65rem);
+  font-weight: 800;
+  color: #0f172a;
+}
+.featured-desc {
+  color: var(--text-sub);
+  font-size: 0.96rem;
+  margin: 0 0 1.2rem;
+}
+.featured-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+.button-secondary {
+  background: #ffffff;
+  color: var(--text);
+  border-color: var(--border-strong);
+}
+.button-secondary:hover {
+  background: #f1f5f9;
+  color: var(--accent);
+  border-color: #93c5fd;
+}
+
+.featured-preview {
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 1rem 1.1rem;
+  width: 100%;
+  max-width: 268px;
+  flex-shrink: 0;
+  box-shadow: var(--shadow-sm);
+}
+.fp-top {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-sub);
+  margin-bottom: 0.65rem;
+}
+.fp-ok { color: #059669; }
+.fp-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+}
+.fp-cell {
+  height: 30px;
+  border-radius: 8px;
+  background: #f1f5f9;
+  color: #64748b;
+  font-size: 0.74rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.fp-green { background: #10b981; color: #ffffff; }
+.fp-red { background: #ef4444; color: #ffffff; }
+.fp-foot {
+  font-size: 0.72rem;
+  color: var(--muted);
+  margin-top: 0.7rem;
+}
+
+.studio-bottom {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.25rem;
+  align-items: stretch;
+}
+@media (min-width: 820px) {
+  .studio-bottom {
+    grid-template-columns: minmax(0, 2fr) minmax(240px, 1fr);
+  }
+}
+.studio-others {
+  display: grid;
+  gap: 1rem;
+}
+.secondary-link {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  padding: 1.3rem;
+  color: var(--text);
+  text-decoration: none;
+  height: 100%;
+}
+.secondary-link:hover { color: var(--text); }
+.secondary-body { flex: 1; min-width: 0; }
+.secondary-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.35rem;
+}
+.secondary-head h3 { margin: 0; font-size: 1.08rem; }
+.secondary-body p { margin: 0 0 0.8rem; font-size: 0.9rem; color: var(--text-sub); }
+
+.commit-card {
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1.3rem;
+  box-shadow: var(--shadow-sm);
+}
+.commit-card h3 {
+  margin: 0 0 0.75rem;
+  font-size: 1rem;
+  color: var(--text);
+}
+.commit-card ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.55rem;
+  font-size: 0.88rem;
+  color: var(--text-sub);
+}

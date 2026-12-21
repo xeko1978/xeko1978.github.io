@@ -2,7 +2,7 @@
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 import ProductIcon from '../../../components/ProductIcon.astro';
 import ProductMeta from '../../../components/ProductMeta.astro';
-import { getProducts, langPaths } from '../../../lib/content';
+import { getProducts, hasPage, langPaths } from '../../../lib/content';
 import { url, useTranslations } from '../../../i18n/utils';
 
 export function getStaticPaths() {
@@ -12,33 +12,113 @@ export function getStaticPaths() {
 const { lang } = Astro.props;
 const t = useTranslations(lang);
 const products = await getProducts(lang);
+const featured = products[0];
+const others = products.slice(1);
+const featuredHasDocs = featured ? await hasPage('docs', lang, featured.slug) : false;
+const isVi = lang === 'vi';
 ---
 
 <BaseLayout lang={lang} title={t('home.title')} description={t('home.description')}>
-  <section class="hero">
-    <h1 class="tagline">{t('home.tagline')}</h1>
-    <p class="lead">{t('home.lead')}</p>
+  <!-- Studio Minimalist Airy Hero -->
+  <section class="studio-hero">
+    <div class="studio-pill">
+      <span class="studio-dot"></span>
+      <span>{isVi ? 'Ứng dụng & Công cụ số · Không quảng cáo · Không theo dõi' : 'Digital Apps & Tools · No Ads · No Tracking'}</span>
+    </div>
+    <h1 class="studio-title">
+      {isVi
+        ? 'Phần mềm gọn nhẹ, hữu ích cho công việc & học tập hằng ngày'
+        : 'Clean, focused software for everyday work & learning'}
+    </h1>
+    <p class="studio-lead">{t('home.lead')}</p>
   </section>
 
-  <h2>{t('home.productsHeading')}</h2>
-  <ul class="card-grid">
-    {
-      products.map((p) => (
-        <li class="card">
-          <a class="card-link" href={p.data.appUrl || url('products', lang, p.slug)}>
-            <ProductIcon name={p.data.name} icon={p.data.icon} alt={t('product.iconAlt', { name: p.data.name })} />
-            <h3>{p.data.name}</h3>
-            <p>{p.data.summary}</p>
-            <ProductMeta
-              lang={lang}
-              platforms={p.data.platforms}
-              plannedPlatforms={p.data.plannedPlatforms}
-              status={p.data.status}
-              category={p.data.category}
-            />
+  <!-- Featured Product Card -->
+  {featured && (
+    <section class="featured-card">
+      <div class="featured-main">
+        <div class="featured-head">
+          <ProductIcon name={featured.data.name} icon={featured.data.icon} alt={t('product.iconAlt', { name: featured.data.name })} size={60} />
+          <div>
+            <span class="featured-badge">
+              {t(`status.${featured.data.status}`)} · {featured.data.platforms.join(' & ')}
+            </span>
+            <h2 class="featured-name">{featured.data.name}</h2>
+          </div>
+        </div>
+        <p class="featured-desc">{featured.data.summary}</p>
+        <div class="featured-actions">
+          <a class="button" href={featured.data.appUrl || url('products', lang, featured.slug)}>
+            {isVi ? 'Mở ứng dụng ngay →' : 'Open Web App →'}
           </a>
-        </li>
-      ))
-    }
-  </ul>
+          {featuredHasDocs && (
+            <a class="button button-secondary" href={url('docs', lang, featured.slug)}>
+              {isVi ? 'Tài liệu hướng dẫn' : 'Documentation'}
+            </a>
+          )}
+          <a class="button button-secondary" href={url('products', lang, featured.slug)}>
+            {t('product.details')}
+          </a>
+        </div>
+      </div>
+
+      <div class="featured-preview" aria-hidden="true">
+        <div class="fp-top">
+          <span>{isVi ? 'Sơ đồ ôn luyện' : 'Practice Grid'}</span>
+          <span class="fp-ok">{isVi ? '905 câu' : '905 Qs'}</span>
+        </div>
+        <div class="fp-grid">
+          <span class="fp-cell fp-green">1</span>
+          <span class="fp-cell fp-green">2</span>
+          <span class="fp-cell fp-red">3</span>
+          <span class="fp-cell fp-green">4</span>
+          <span class="fp-cell">5</span>
+          <span class="fp-cell fp-green">6</span>
+          <span class="fp-cell">7</span>
+          <span class="fp-cell fp-green">8</span>
+          <span class="fp-cell">9</span>
+          <span class="fp-cell">10</span>
+        </div>
+        <div class="fp-foot">
+          {isVi ? '✓ Chế độ Khách miễn phí · ✓ Thi thử 50 câu' : '✓ Free Guest mode · ✓ 50-Q Mock Exam'}
+        </div>
+      </div>
+    </section>
+  )}
+
+  <!-- Secondary Products + ZizoLab Commitments -->
+  <section class="studio-bottom">
+    <div class="studio-others">
+      {others.map((p) => (
+        <article class="card secondary-card">
+          <a class="secondary-link" href={p.data.appUrl || url('products', lang, p.slug)}>
+            <ProductIcon name={p.data.name} icon={p.data.icon} alt={t('product.iconAlt', { name: p.data.name })} size={52} />
+            <div class="secondary-body">
+              <div class="secondary-head">
+                <h3>{p.data.name}</h3>
+                <span class="badge">{t(`status.${p.data.status}`)}</span>
+              </div>
+              <p>{p.data.summary}</p>
+              <ProductMeta
+                lang={lang}
+                platforms={p.data.platforms}
+                plannedPlatforms={p.data.plannedPlatforms}
+                status={p.data.status}
+                category={p.data.category}
+              />
+            </div>
+          </a>
+        </article>
+      ))}
+    </div>
+
+    <aside class="commit-card">
+      <h3>{isVi ? 'Cam kết của ZizoLab' : 'ZizoLab Principles'}</h3>
+      <ul>
+        <li>{isVi ? '✓ Giao diện tinh gọn, dễ dùng trên PC & điện thoại' : '✓ Clean UI on both desktop & mobile'}</li>
+        <li>{isVi ? '✓ Không quảng cáo gây nhiễu, không theo dõi' : '✓ Zero ads, zero third-party tracking'}</li>
+        <li>{isVi ? '✓ Minh bạch quyền riêng tư & dữ liệu người dùng' : '✓ Transparent privacy & full user control'}</li>
+      </ul>
+    </aside>
+  </section>
 </BaseLayout>

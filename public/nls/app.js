@@ -1,4 +1,4 @@
-﻿(function () {
+(function () {
   'use strict';
 
   const CFG = window.NLS_WEB_CONFIG || {};
@@ -101,7 +101,7 @@
     const zalo = CFG.CONTACT_ZALO || '';
     const zaloLabel = CFG.CONTACT_ZALO_LABEL || 'Nhắn Zalo';
     const subj = encodeURIComponent('Đăng ký nâng cấp Full User - Ôn thi Năng lực số Hà Nội');
-    const body = encodeURIComponent(`Chào anh Ngô Việt Cường,\nTôi muốn kích hoạt gói Full User (Tháng/Năm) cho tài khoản: ${currentProfile ? currentProfile.email : ''}`);
+    const body = encodeURIComponent(`Chào ZizoLab,\nTôi muốn kích hoạt gói Full User (Tháng/Năm) cho tài khoản: ${currentProfile ? currentProfile.email : ''}`);
     const zaloBtn = zalo && !zalo.includes('09xxxxxxxx')
       ? `<a class="btn btn-primary btn-sm" href="${esc(zalo)}" target="_blank" rel="noopener">💬 ${esc(zaloLabel)}</a>`
       : `<button class="btn btn-primary btn-sm" onclick="window.__NLS_ACT.copyMyEmail()">💬 Liên hệ Zalo (Copy Email)</button>`;
