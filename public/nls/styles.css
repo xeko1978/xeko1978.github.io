@@ -728,6 +728,22 @@ table.data-table td {
   display: block;
 }
 
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.48);
+  backdrop-filter: blur(2px);
+}
+
 /* PC (>= 960px): Menu luôn mở mặc định bên trái */
 @media (min-width: 960px) {
   #btnOpenDrawer, #btnCloseDrawer, #drawerBackdrop { display: none !important; }
@@ -736,7 +752,7 @@ table.data-table td {
     align-items: flex-start;
     min-height: calc(100vh - 59px);
   }
-  .drawer-overlay {
+  #drawerOverlay, #drawerOverlay.hidden {
     position: sticky !important;
     top: 59px;
     inset: auto;
@@ -746,7 +762,6 @@ table.data-table td {
     height: calc(100vh - 59px);
     z-index: 10;
   }
-  .drawer-overlay.hidden { display: block !important; }
   .drawer-panel {
     width: 252px;
     max-width: 252px;
