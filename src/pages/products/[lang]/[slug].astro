@@ -17,9 +17,80 @@ const { Content } = await render(entry);
 const p = entry.data;
 const hasDocs = await hasPage('docs', lang, slug);
 const hasPrivacy = await hasPage('privacy', lang, slug);
+
+const isNls = slug === 'nls';
+const ogImage = isNls ? '/images/og-nls.png' : '/images/og-zizolab.png';
+const keywords = isNls
+  ? lang === 'vi'
+    ? 'ôn thi năng lực số hà nội, trắc nghiệm năng lực số hà nội, bồi dưỡng năng lực số hà nội, 905 câu năng lực số, thi thử năng lực số 50 câu, năng lực số công chức viên chức hà nội, ZizoLab'
+    : 'Hanoi digital competency quiz, digital skills practice test, 905 MCQs, mock exam, ZizoLab'
+  : undefined;
+
+const jsonLd = isNls
+  ? [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'WebApplication',
+        name: p.name,
+        url: 'https://zizolab.com/nls/',
+        applicationCategory: 'EducationalApplication',
+        operatingSystem: 'Web, Android, iOS, Windows, macOS',
+        inLanguage: lang,
+        description: p.summary,
+        offers: {
+          '@type': 'Offer',
+          price: '0',
+          priceCurrency: 'VND',
+          description:
+            lang === 'vi'
+              ? 'Miễn phí dùng thử (Khách & Tài khoản Test); tùy chọn nâng cấp Full User 905 câu.'
+              : 'Free Guest & Test trial; optional Full User upgrade for all 905 questions.',
+        },
+        publisher: {
+          '@type': 'Organization',
+          name: 'ZizoLab',
+          url: 'https://zizolab.com',
+        },
+      },
+      ...(lang === 'vi'
+        ? [
+            {
+              '@context': 'https://schema.org',
+              '@type': 'FAQPage',
+              mainEntity: [
+                {
+                  '@type': 'Question',
+                  name: 'Bộ đề Ôn thi Năng lực số Hà Nội trên ZizoLab có bao nhiêu câu hỏi?',
+                  acceptedAnswer: {
+                    '@type': 'Answer',
+                    text: 'Bộ đề chuẩn hóa gồm 905 câu trắc nghiệm chia theo 8 nhóm năng lực, 20 chuyên đề và 60 bài học (Video), kèm đáp án và lời giải thích chi tiết.',
+                  },
+                },
+                {
+                  '@type': 'Question',
+                  name: 'Có thể dùng thử ứng dụng mà không cần đăng ký tài khoản không?',
+                  acceptedAnswer: {
+                    '@type': 'Answer',
+                    text: 'Có. Bạn có thể truy cập trực tiếp zizolab.com/nls/ để ôn luyện ngay ở Chế độ Khách (Guest) mà không cần đăng nhập.',
+                  },
+                },
+                {
+                  '@type': 'Question',
+                  name: 'Cấu trúc bài thi thử cuối khóa Năng lực số Hà Nội như thế nào?',
+                  acceptedAnswer: {
+                    '@type': 'Answer',
+                    text: 'Bài thi thử cuối khóa mặc định gồm 50 câu hỏi làm trong 45 phút, mốc đạt từ 80% trở lên, tự động đảo câu hỏi và phương án trả lời.',
+                  },
+                },
+              ],
+            },
+          ]
+        : []),
+    ]
+  : undefined;
 ---
 
-<BaseLayout lang={lang} title={p.name} description={p.summary}>
+<BaseLayout lang={lang} title={p.name} description={p.summary} ogImage={ogImage} keywords={keywords} jsonLd={jsonLd}>
   <p><a href={url('products', lang)}>{t('product.back')}</a></p>
   <article class="product-detail">
     <header class="product-head">
