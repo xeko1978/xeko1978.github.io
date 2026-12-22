@@ -519,6 +519,9 @@
       return `<button class="${['q-cell', st || '', i === practice.idx ? 'current' : ''].join(' ')}" onclick="window.__NLS_ACT.jumpPractice(${i})" title="Câu ${i + 1} (${item.id})">${i + 1}${bm ? '<span class="bm-dot">★</span>' : ''}</button>`;
     }).join('');
 
+    const prevGrid = container.querySelector('.q-grid-map');
+    const savedGridScroll = prevGrid ? prevGrid.scrollTop : null;
+
     container.innerHTML = `
       ${filtersHtml}
       <div class="two-col">
@@ -560,6 +563,20 @@
         </div>
       </div>
     `;
+
+    const newGrid = container.querySelector('.q-grid-map');
+    if (newGrid) {
+      if (savedGridScroll !== null) newGrid.scrollTop = savedGridScroll;
+      const cur = newGrid.querySelector('.q-cell.current');
+      if (cur) {
+        const gRect = newGrid.getBoundingClientRect();
+        const cRect = cur.getBoundingClientRect();
+        const relTop = cRect.top - gRect.top + newGrid.scrollTop;
+        const relBot = relTop + cRect.height;
+        if (relTop < newGrid.scrollTop) newGrid.scrollTop = Math.max(0, relTop - 8);
+        else if (relBot > newGrid.scrollTop + newGrid.clientHeight) newGrid.scrollTop = relBot - newGrid.clientHeight + 8;
+      }
+    }
   }
 
   // ==================== MOCK EXAM MODE ====================
@@ -668,6 +685,8 @@
   }
 
   function renderExamRunner(container) {
+    const prevGrid = container.querySelector('.q-grid-map');
+    const savedGridScroll = prevGrid ? prevGrid.scrollTop : null;
     const ex = exam.active, item = ex.items[ex.idx], q = item.q;
     const chosen = ex.answers[ex.idx], answeredCount = Object.keys(ex.answers).length, isFlagged = !!ex.flags[ex.idx];
     const optsHtml = item.optOrder.map((origIdx, dispIdx) => `<button class="option-card${chosen === origIdx ? ' is-selected' : ''}" onclick="window.__NLS_ACT.pickExamOpt(${origIdx})"><span class="option-letter">${LETTERS[dispIdx]}</span><span>${esc(q.options[origIdx])}</span></button>`).join('');
@@ -697,6 +716,20 @@
         </div>
       </div>
     `;
+
+    const newGrid = container.querySelector('.q-grid-map');
+    if (newGrid) {
+      if (savedGridScroll !== null) newGrid.scrollTop = savedGridScroll;
+      const cur = newGrid.querySelector('.q-cell.current');
+      if (cur) {
+        const gRect = newGrid.getBoundingClientRect();
+        const cRect = cur.getBoundingClientRect();
+        const relTop = cRect.top - gRect.top + newGrid.scrollTop;
+        const relBot = relTop + cRect.height;
+        if (relTop < newGrid.scrollTop) newGrid.scrollTop = Math.max(0, relTop - 8);
+        else if (relBot > newGrid.scrollTop + newGrid.clientHeight) newGrid.scrollTop = relBot - newGrid.clientHeight + 8;
+      }
+    }
   }
 
   function submitExam(auto) {
