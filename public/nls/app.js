@@ -32,7 +32,7 @@
     groupId: 'all', topicId: 'all', videoId: 'all',
     level: 'all', type: 'all',
     atttOnly: false, finalOnly: false,
-    shuffleOpts: true, shuffleQuestions: false,
+    shuffleOpts: false, shuffleQuestions: false,
     gridFilter: 'all',
     list: [], idx: 0, optOrder: [0, 1, 2, 3],
     pickedOrigIdx: null, revealed: false
